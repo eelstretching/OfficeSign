@@ -31,7 +31,15 @@
 #define PANELS_X 4
 #define PANELS_Y 4
 #define NUM_PANELS (PANELS_X * PANELS_Y)
+// Panel k (from 1) is on START_PIN + k - 1. Panel 1 is bottom left from the
+// front, then across the bottom row, then the next row up. On the LED
+// processor board, panel k is output k (GP0 up); on a Pico 2 W, GP2 up (off
+// UART0).
+#ifdef LED_PROCESSOR_BOARD
+#define START_PIN 0
+#else
 #define START_PIN 2
+#endif
 
 static Mailbox gMailbox;
 
