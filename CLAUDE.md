@@ -12,8 +12,10 @@ PICO_SDK_PATH=/path/to/pico-sdk cmake -S . -B build -G Ninja   # pico-sdk 2.3.0
 ninja -C build            # -> build/firmware/OfficeSign.uf2
 ```
 
-`PICO_BOARD` is fixed to `pico2_w` in the top-level `CMakeLists.txt`; configuring for a board without
-a CYW43 chip fails on purpose. The top level builds only `PicoLEDs/src` (the library), not the
+`PICO_BOARD` defaults to `pico2_w` in the top-level `CMakeLists.txt`; the LED processor board (RM2)
+builds too with `-DPICO_BOARD=led_processor_board -DPICO_BOARD_HEADER_DIRS=<abs>/led-processor-board/firmware/boards`
+(see README). Configuring for a board without a CYW43 chip fails on purpose. `firmware/strand_test/`
+(StrandTest, no radio) is a per-output test pattern for finding an output that copies another. The top level builds only `PicoLEDs/src` (the library), not the
 PicoLEDs examples. There's no bench hardware in an agent environment and no firmware test suite:
 "verified" means it compiles cleanly for `pico2_w`.
 
