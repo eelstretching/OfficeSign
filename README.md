@@ -38,6 +38,34 @@ ninja -C build
 The output is `build/firmware/OfficeSign.uf2`. The Pico VS Code extension works too: open this folder
 and build as usual.
 
+### On the LED processor board
+
+With led-processor-board checked out next to this repo:
+
+```sh
+PICO_SDK_PATH=/path/to/pico-sdk cmake -S . -B build-pb -G Ninja \
+  -DPICO_BOARD=led_processor_board \
+  -DPICO_BOARD_HEADER_DIRS=$PWD/../led-processor-board/firmware/boards
+ninja -C build-pb
+```
+
+### StrandTest
+
+`build*/firmware/strand_test/StrandTest.uf2` drives every output through the PicoLEDs parallel
+renderer (groups of 8 pins, like the MegaTree) with a pattern that's different on every output, to
+catch an output showing another one's data. Outputs are GP0-31 on the processor board (GP2-17 on a
+Pico 2 W), 256 pixels each (one 32x8 panel); override with `-DNUM_OUTPUTS=`, `-DSTART_PIN=`,
+`-DSTRAND_LEN=` in the target's compile definitions if needed. USB serial, `?` for help:
+
+| Key | Does |
+| --- | --- |
+| `c` | Colors: output 1 red, 2 green, 3 blue, 4 red, ... (first 8 pixels white on outputs 1, 9, 17, 25). A copy shows as two of a color side by side. |
+| `n` | Numbers: output k lights its first k pixels. A copy shows its neighbor's count. |
+| `d` | Drips: an independent random drip on every output. Two that move together are a copy. |
+| `k` Enter | Output k alone, white. |
+| `+` / `-` | Brightness (starts at 16). |
+| `p` | Which output is which: GP, renderer group/slot, output board/terminal. |
+
 ## Running the laptop app
 
 ```sh

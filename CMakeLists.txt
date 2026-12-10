@@ -42,4 +42,5 @@ endif()
 # The PicoLEDs library, from the submodule (just the library, not its examples).
 add_subdirectory(PicoLEDs/src PicoLEDs)
 
+add_subdirectory(firmware/strand_test)
 add_subdirectory(firmware)
