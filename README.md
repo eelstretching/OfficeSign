@@ -49,6 +49,35 @@ PICO_SDK_PATH=/path/to/pico-sdk cmake -S . -B build-pb -G Ninja \
 ninja -C build-pb
 ```
 
+### Panel wiring
+
+Seen from the front, the left half of the sign is on the first output board (outputs 1-8) and the
+right half on the second (9-16). Panels go up each column from the bottom left, one column after
+another (`kPanelOutput` in `firmware/SignLayout.h`, shared by OfficeSign and SignTest):
+
+```
+ 4  8 | 12 16    top
+ 3  7 | 11 15
+ 2  6 | 10 14
+ 1  5 |  9 13    bottom
+```
+
+Output k is GP k-1 on the processor board and GP k+1 on a Pico 2 W.
+
+### SignTest
+
+`build*/firmware/sign_test/SignTest.uf2` checks the sign's wiring and mapping over USB serial. Type a
+command and Enter (`?` for help); it boots into counts.
+
+| Command | Does |
+| --- | --- |
+| `n` | Counts: the panel on output k lights its first k LEDs (from its pixel 0, the panel's top left, down the first column). Board 1 green, board 2 blue. |
+| `p k` | Output k's panel alone, all lit; prints where it should be. |
+| `c` | Corners, through the canvas: each panel red at its bottom left, green at its top right. |
+| `x` | The whole canvas: white border, red line from bottom left to top right. |
+| `o` | All off. |
+| `b n` | Brightness 1-255 (starts at 16). |
+
 ### StrandTest
 
 `build*/firmware/strand_test/StrandTest.uf2` drives every output through the PicoLEDs parallel

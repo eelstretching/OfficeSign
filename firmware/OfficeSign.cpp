@@ -22,24 +22,8 @@
 #include <Marquees.h>
 #include <Icicles.h>
 
-// TODO: placeholder hardware configuration, copied from PanelTest's pattern.
-// Update these once the physical OfficeSign's panel wiring/grid layout is
-// finalized. The sign is built from Panels (2D zig-zag-wired sub-strips),
-// one per pin, arranged in a PANELS_X x PANELS_Y grid.
-#define PANEL_WIDTH 32
-#define PANEL_HEIGHT 8
-#define PANELS_X 4
-#define PANELS_Y 4
-#define NUM_PANELS (PANELS_X * PANELS_Y)
-// Panel k (from 1) is on START_PIN + k - 1. Panel 1 is bottom left from the
-// front, then across the bottom row, then the next row up. On the LED
-// processor board, panel k is output k (GP0 up); on a Pico 2 W, GP2 up (off
-// UART0).
-#ifdef LED_PROCESSOR_BOARD
-#define START_PIN 0
-#else
-#define START_PIN 2
-#endif
+// The panel grid and which output drives each panel.
+#include "SignLayout.h"
 
 static Mailbox gMailbox;
 
@@ -84,15 +68,11 @@ int main() {
     // zig-zag-wired LEDs forming a PANEL_WIDTH x PANEL_HEIGHT block; the
     // PanelCanvas arranges them into one PANELS_X x PANELS_Y addressable
     // surface. See PicoLEDs/examples/PanelTest/PanelTest.cpp for the reference usage.
-    Panel* panels[NUM_PANELS];
-    for (int i = 0; i < NUM_PANELS; i++) {
-        panels[i] = new Panel(START_PIN + i, PANEL_WIDTH, PANEL_HEIGHT);
-    }
-
     PanelCanvas canvas(PANEL_WIDTH, PANEL_HEIGHT, PANELS_X, PANELS_Y);
     for (int y = 0; y < PANELS_Y; y++) {
         for (int x = 0; x < PANELS_X; x++) {
-            canvas.addPanel(panels[y * PANELS_X + x], x, y);
+            int pin = START_PIN + kPanelOutput[y][x] - 1;
+            canvas.addPanel(new Panel(pin, PANEL_WIDTH, PANEL_HEIGHT), x, y);
         }
     }
     canvas.setup();
