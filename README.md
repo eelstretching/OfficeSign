@@ -49,6 +49,21 @@ PICO_SDK_PATH=/path/to/pico-sdk cmake -S . -B build-pb -G Ninja \
 ninja -C build-pb
 ```
 
+### Panel wiring
+
+Seen from the front, the left half of the sign is on the first output board (outputs 1-8) and the
+right half on the second (9-16). Panels go up each column from the bottom left, one column after
+another (`kPanelOutput` in `firmware/OfficeSign.cpp`):
+
+```
+ 4  8 | 12 16    top
+ 3  7 | 11 15
+ 2  6 | 10 14
+ 1  5 |  9 13    bottom
+```
+
+Output k is GP k-1 on the processor board and GP k+1 on a Pico 2 W.
+
 ### StrandTest
 
 `build*/firmware/strand_test/StrandTest.uf2` drives every output through the PicoLEDs parallel
