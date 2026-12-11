@@ -43,4 +43,5 @@ endif()
 add_subdirectory(PicoLEDs/src PicoLEDs)
 
 add_subdirectory(firmware/strand_test)
+add_subdirectory(firmware/sign_test)
 add_subdirectory(firmware)
