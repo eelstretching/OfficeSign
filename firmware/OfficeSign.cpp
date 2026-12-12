@@ -148,7 +148,11 @@ int main() {
     while (true) {
         SignMessage msg;
         while (gMailbox.take(msg)) {
-            controller.handleMessage(msg);
+            if (msg.type == MessageType::Command) {
+                console.executeForBluetooth(msg.commandText);
+            } else {
+                controller.handleMessage(msg);
+            }
         }
         console.poll();
         controller.step();  // Waits for the next 25 ms frame.

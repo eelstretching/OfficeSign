@@ -1,5 +1,7 @@
 #include "Mailbox.h"
 
+#include <string.h>
+
 #include "pico/multicore.h"
 #include "pico/time.h"
 #include "SignLog.h"
@@ -56,3 +58,26 @@ void Mailbox::setConnected(bool isConnected) {
 }
 
 uint64_t Mailbox::microsSinceDisconnected() const { return time_us_64() - disconnectedAtUs; }
+
+void Mailbox::postReply(const char* text, size_t len) {
+    if (len > kReplyMax) {
+        len = kReplyMax;
+    }
+    mutex_enter_blocking(&mutex);
+    memcpy(reply, text, len);
+    replyLen = len;
+    hasReply = true;
+    mutex_exit(&mutex);
+}
+
+int Mailbox::takeReply(char* buf) {
+    int len = -1;
+    mutex_enter_blocking(&mutex);
+    if (hasReply) {
+        memcpy(buf, reply, replyLen);
+        len = (int)replyLen;
+        hasReply = false;
+    }
+    mutex_exit(&mutex);
+    return len;
+}

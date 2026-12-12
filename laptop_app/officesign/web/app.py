@@ -70,6 +70,10 @@ class WeatherRequest(BaseModel):
     low_f: int
 
 
+class CommandRequest(BaseModel):
+    line: str
+
+
 class ClockModeRequest(BaseModel):
     show_weather: bool = True
 
@@ -136,6 +140,20 @@ async def api_vibe_mode():
 @app.post("/api/messages/go-dark")
 async def api_go_dark():
     return await _send_or_502(messages.encode_go_dark())
+
+
+@app.post("/api/command")
+async def api_command(body: CommandRequest):
+    """Runs a console command on the sign over Bluetooth and returns its
+    output. officesign.cmd uses this, so commands work while the app holds
+    the sign's one Bluetooth connection."""
+    try:
+        output = await state.sign.command(body.line)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc) or type(exc).__name__) from exc
+    return {"ok": True, "output": output}
 
 
 @app.get("/api/calendar/next-meeting")

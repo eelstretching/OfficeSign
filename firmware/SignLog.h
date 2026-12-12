@@ -28,8 +28,13 @@ class SignLog {
     /// yet, if a terminal is connected.
     static void drain(int most);
 
-    /// @brief Core 0: prints every line in the ring, oldest first.
-    static void dump();
+    /// @brief Where dump sends each line (without a newline), if not to the
+    /// serial port.
+    typedef void (*LineSink)(const char* line, void* ctx);
+
+    /// @brief Core 0: prints every line in the ring, oldest first, to the
+    /// serial port or to sink.
+    static void dump(LineSink sink = nullptr, void* ctx = nullptr);
 };
 
 }  // namespace sign

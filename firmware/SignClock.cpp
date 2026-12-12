@@ -16,17 +16,6 @@ namespace sign {
 static bool timeSet = false;
 static char statusText[96] = "not started";
 
-/// @brief Days since 1970-01-01 for a civil date (Howard Hinnant's
-/// days_from_civil), so we needn't rely on timegm().
-static int64_t daysFromCivil(int y, unsigned m, unsigned d) {
-    y -= m <= 2;
-    const int64_t era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = (unsigned)(y - era * 400);
-    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + (int64_t)doe - 719468;
-}
-
 static void setAon(int64_t localEpochSeconds) {
     struct timespec ts;
     ts.tv_sec = (time_t)localEpochSeconds;
@@ -49,6 +38,17 @@ static constexpr uint8_t kStatusReg = 0x0f;
 static constexpr uint8_t kOscStopped = 0x80;  // OSF: it lost power.
 
 static bool rtcOk = false;
+
+/// @brief Days since 1970-01-01 for a civil date (Howard Hinnant's
+/// days_from_civil), so we needn't rely on timegm().
+static int64_t daysFromCivil(int y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int64_t)doe - 719468;
+}
 
 static uint8_t bcd(uint8_t v) { return (uint8_t)(((v / 10) << 4) | (v % 10)); }
 static uint8_t unbcd(uint8_t v) { return (uint8_t)((v >> 4) * 10 + (v & 0x0f)); }

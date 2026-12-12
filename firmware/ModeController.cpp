@@ -64,6 +64,10 @@ void ModeController::handleMessage(const SignMessage& msg) {
         case MessageType::GoDark:
             setMode(SignMode::Dark);
             break;
+
+        case MessageType::Command:
+            // main() hands these to the console, not to us.
+            break;
     }
 }
 

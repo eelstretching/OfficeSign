@@ -137,7 +137,15 @@ void SignLog::drain(int most) {
     }
 }
 
-void SignLog::dump() {
+void SignLog::dump(LineSink sink, void* ctx) {
+    char buf[kText + 32];
+    auto out = [&](const char* text) {
+        if (sink) {
+            sink(text, ctx);
+        } else {
+            printf("%s\n", text);
+        }
+    };
     if (!inited) {
         return;
     }
@@ -148,7 +156,8 @@ void SignLog::dump() {
         spin_unlock(lock, save);
     }
     uint32_t seq = next > kLines ? next - kLines : 1;
-    printf("--- the last %lu log lines ---\n", (unsigned long)(next - seq));
+    snprintf(buf, sizeof buf, "--- the last %lu log lines ---", (unsigned long)(next - seq));
+    out(buf);
     Entry e;
     bool before = false;
     for (; seq < next; seq++) {
@@ -156,15 +165,17 @@ void SignLog::dump() {
             continue;
         }
         if (seq < bootFirst && !before) {
-            printf("(before the last reboot:)\n");
+            out("(before the last reboot:)");
             before = true;
         }
         if (seq == bootFirst && before) {
-            printf("(this boot:)\n");
+            out("(this boot:)");
         }
-        print(e);
+        snprintf(buf, sizeof buf, "[%5lu.%03lu c%u] %s", (unsigned long)(e.ms / 1000),
+                 (unsigned long)(e.ms % 1000), e.core, e.text);
+        out(buf);
     }
-    printf("--- end of log ---\n");
+    out("--- end of log ---");
 }
 
 }  // namespace sign

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <atomic>
+#include <stddef.h>
 
 #include "SignMessage.h"
 #include "pico/mutex.h"
@@ -66,6 +67,17 @@ class Mailbox {
     /// while isConnected() is true.
     uint64_t microsSinceDisconnected() const;
 
+    /// @brief Biggest reply to a Bluetooth command; longer ones are cut.
+    static constexpr size_t kReplyMax = 2048;
+
+    /// @brief Core 0: hands core 1 the reply to the last Bluetooth command
+    /// (replacing one it hasn't sent yet).
+    void postReply(const char* text, size_t len);
+
+    /// @brief Core 1: takes the waiting reply, if there is one. buf must hold
+    /// kReplyMax bytes. Returns its length, or -1 if there's none.
+    int takeReply(char* buf);
+
     /// @brief Messages dropped because the queue was full, ever.
     uint32_t droppedCount() const { return dropped; }
 
@@ -77,6 +89,10 @@ class Mailbox {
     int head = 0;   // The oldest queued message.
     int count = 0;  // How many are queued.
     uint32_t dropped = 0;
+
+    char reply[kReplyMax];
+    size_t replyLen = 0;
+    bool hasReply = false;
 
     std::atomic<bool> connected{false};
     std::atomic<uint64_t> disconnectedAtUs{0};

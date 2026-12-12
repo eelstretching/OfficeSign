@@ -34,8 +34,19 @@ class BluetoothServer {
     bool hciWorking = false;
     uint64_t startUs = 0;
 
+    void onConnected(hci_con_handle_t handle);
     void onBeat();
     static void beatTrampoline(btstack_timer_source_t* timer);
+
+    // Command replies, sent as notifications on the command characteristic.
+    btstack_timer_source_t replyTimer;
+    bool commandNotify = false;  // The laptop asked for notifications.
+    char replyBuf[Mailbox::kReplyMax];
+    int replyLen = -1;  // -1: no reply being sent.
+    int replyPos = 0;
+    void onReplyPoll();
+    void sendReplyPiece();
+    static void replyTrampoline(btstack_timer_source_t* timer);
 
     void setupBluetoothStack();
     void onPacket(uint8_t packetType, uint16_t channel, uint8_t* packet, uint16_t size);
