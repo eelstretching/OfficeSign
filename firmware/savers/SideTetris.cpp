@@ -96,7 +96,8 @@ void SideTetris::place(uint8_t b[kDepth][kCols], int t, int r, int c, int d) con
     }
 }
 
-/// @brief The El-Tetris style score of a board (higher is better), with its
+/// @brief Scores a board (higher is better) with Yiyuan Lee's four-feature
+/// weights (2013, genetic-algorithm tuned; the El-Tetris family), with its
 /// full lines already counted and taken out. Weights times 1000.
 int SideTetris::score(uint8_t b[kDepth][kCols]) const {
     // Count and remove full lines.
