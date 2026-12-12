@@ -26,11 +26,54 @@ class AppState:
         # loop (ble/reconnector.py), so it can be cancelled cleanly on
         # shutdown.
         self.reconnect_task: asyncio.Task | None = None
+        self.refresh_task: asyncio.Task | None = None
+
+
+# How often to resend the time (also picks up daylight saving changes, since
+# the sign shows whatever local time it's sent) and refetch the weather.
+TIME_EVERY_S = 60 * 60
+WEATHER_EVERY_S = 30 * 60
+
+
+async def refresh_weather(state: AppState) -> None:
+    """Fetches the weather (in a thread: requests blocks) and sends it to the
+    sign if it's connected."""
+    try:
+        state.last_weather = await asyncio.to_thread(fetch_burlington_weather)
+        logger.info("Fetched weather: %s", state.last_weather)
+    except Exception:
+        logger.exception("Failed to fetch the weather")
+        return
+    if state.sign.is_connected:
+        w = state.last_weather
+        await state.sign.send(
+            messages.encode_weather(w["condition"], w["current_f"], w["high_f"], w["low_f"])
+        )
+
+
+async def keep_fresh(state: AppState) -> None:
+    """Runs for the life of the app: resends the time hourly and the weather
+    every half hour, so neither goes stale while the laptop stays connected
+    for days (the reconnector only sends them on a reconnect)."""
+    loop = asyncio.get_running_loop()
+    last_time = last_weather = loop.time()
+    while True:
+        await asyncio.sleep(60)
+        now = loop.time()
+        try:
+            if now - last_weather >= WEATHER_EVERY_S:
+                last_weather = now
+                await refresh_weather(state)
+            if now - last_time >= TIME_EVERY_S and state.sign.is_connected:
+                last_time = now
+                await state.sign.send(messages.encode_set_time())
+        except Exception:
+            logger.exception("Periodic refresh failed; will try again")
 
 
 async def run_startup_sequence(state: AppState) -> None:
     try:
-        state.last_weather = fetch_burlington_weather()
+        state.last_weather = await asyncio.to_thread(fetch_burlington_weather)
         logger.info("Fetched weather: %s", state.last_weather)
     except Exception:
         logger.exception("Failed to fetch weather at startup")

@@ -30,6 +30,9 @@ class SignClient:
         # discovering staleness whenever the next message happens to be sent.
         self.disconnected_event = asyncio.Event()
         self.disconnected_event.set()
+        # The reconnector and /api/connect can both try to connect at once;
+        # without this they'd each make their own BleakClient.
+        self._connect_lock = asyncio.Lock()
 
     @property
     def is_connected(self) -> bool:
@@ -40,7 +43,13 @@ class SignClient:
         self.disconnected_event.set()
 
     async def connect(self, timeout: float = 15.0) -> None:
-        print("Scanning for OfficeSign. Looking for UUID:", SERVICE_UUID)
+        async with self._connect_lock:
+            if self.is_connected:
+                return
+            await self._connect(timeout)
+
+    async def _connect(self, timeout: float) -> None:
+        logger.info("Scanning for OfficeSign (service %s)", SERVICE_UUID)
         device: BLEDevice | None = await BleakScanner.find_device_by_filter(
             lambda d, adv: SERVICE_UUID in (adv.service_uuids or []),
             timeout=timeout,

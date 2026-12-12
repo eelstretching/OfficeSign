@@ -21,7 +21,7 @@ from starlette.requests import Request
 
 from ..ble.reconnector import keep_connected
 from ..calendar_source.eventkit_source import next_meeting
-from ..orchestrator import AppState, run_startup_sequence
+from ..orchestrator import AppState, keep_fresh, run_startup_sequence
 from ..protocol import messages
 from ..protocol.constants import MeetingStyle, WeatherCondition
 
@@ -43,10 +43,12 @@ async def lifespan(_app: FastAPI):
     # /api/connect by hand. No-ops (just waits) if run_startup_sequence
     # already connected successfully.
     state.reconnect_task = asyncio.create_task(keep_connected(state))
+    state.refresh_task = asyncio.create_task(keep_fresh(state))
     yield
-    state.reconnect_task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await state.reconnect_task
+    for task in (state.reconnect_task, state.refresh_task):
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
     await state.sign.disconnect()
 
 
