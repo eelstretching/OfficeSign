@@ -109,7 +109,7 @@ OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists th
 | `g <d\|s\|t>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself). They're in Vibe's mix too. |
 | `m <min> <name>` | Meeting mode, serious; `f <min> <name>` for fun. |
 | `w <s\|c\|p\|r\|n> <now> <high> <low>` | Weather: sunny, cloudy, partly cloudy, rain, snow (degrees F). |
-| `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board. |
+| `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board, as UTC like every board in the project; the sign converts with US Eastern time and daylight saving (`SIGN_UTC_OFFSET_MINUTES`, `SIGN_US_DST`). |
 | `r` | Reboot. It comes back in the same mode and brightness. |
 
 The same commands work from the laptop over Bluetooth (see below).

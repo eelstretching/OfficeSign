@@ -7,8 +7,10 @@
 // serial port), it's written to the DS3231 too.
 //
 // Like the rest of the sign, the time is local wall-clock time stored as if
-// it were UTC (see SignMessage::localEpochSeconds), and the DS3231 holds that
-// same local time.
+// it were UTC (see SignMessage::localEpochSeconds). The DS3231 holds UTC, as
+// on every other board in the project (rtc_set, the MegaTree props), so the
+// sign converts with its time zone: US Eastern with daylight saving, unless
+// SIGN_UTC_OFFSET_MINUTES / SIGN_US_DST say otherwise.
 //
 // Every DS3231 transfer has a timeout, and the I2C bus is freed first at boot
 // (a reset mid-read can leave the DS3231 holding SDA low): the MegaTree's
