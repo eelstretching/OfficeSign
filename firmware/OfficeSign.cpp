@@ -19,6 +19,9 @@
 #include "SignConsole.h"
 #include "SignHealth.h"
 #include "SignLog.h"
+#include "savers/Drips.h"
+#include "savers/SideTetris.h"
+#include "savers/Snake.h"
 #include "pico/aon_timer.h"
 #include "pico/flash.h"
 #include "pico/multicore.h"
@@ -136,10 +139,22 @@ int main() {
     icicles.setName("Icicles");
     vibeAnimator.addTimed(&icicles, 20000);
 
+    // The screensavers: in Vibe's mix, and on their own with `g`. Made with
+    // new, not as locals: main()'s frame is on core 0's small stack.
+    sign::Drips* drips = new sign::Drips(&canvas);
+    sign::Snake* snake = new sign::Snake(&canvas);
+    sign::SideTetris* tetris = new sign::SideTetris(&canvas);
+    vibeAnimator.addTimed(drips, 30000);
+    vibeAnimator.addTimed(snake, 60000);
+    vibeAnimator.addTimed(tetris, 60000);
+
     // ModeController boots into SignMode::Dark itself (see ModeController.h)
     // and clears the canvas as part of construction, so the sign starts dark
     // until the laptop app sends a mode-switching message.
     ModeController controller(&canvas, &font, &vibeAnimator, &gMailbox);
+    controller.addSaver(SignMode::Drips, drips);
+    controller.addSaver(SignMode::Snake, snake);
+    controller.addSaver(SignMode::Tetris, tetris);
     // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
     // showing; after a power cut, start dark as always.
     controller.restoreState();

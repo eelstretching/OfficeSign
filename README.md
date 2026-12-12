@@ -106,12 +106,30 @@ OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists th
 | `b [n]` | Brightness 1-255; no `n` shows it. Boots at 4 (the sign faces a desk). |
 | `c [0]` | Clock (`c 0`: without the weather). |
 | `v` / `d` | Vibe mode / go dark. |
+| `g <d\|s\|t>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself). They're in Vibe's mix too. |
 | `m <min> <name>` | Meeting mode, serious; `f <min> <name>` for fun. |
 | `w <s\|c\|p\|r\|n> <now> <high> <low>` | Weather: sunny, cloudy, partly cloudy, rain, snow (degrees F). |
 | `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board. |
 | `r` | Reboot. It comes back in the same mode and brightness. |
 
 The same commands work from the laptop over Bluetooth (see below).
+
+### Screensavers
+
+- **Drips**: colored drops with fading tails fall down every column, each at its own speed.
+- **Snake** plays itself on a 64 x 16 grid (2 px cells). It takes the shortest path to the food only
+  if it could still reach its tail afterwards; otherwise it chases its tail the long way round until
+  a safe path opens up. On the desktop it reached 1022 of 1024 cells in about 2.7 hours of play.
+- **Sideways Tetris** plays itself: pieces come in at the left and fall right, in a well 10 cells
+  across (3 px cells) and 42 deep. For each piece it tries every rotation and position and scores the
+  result (stack height, holes, bumpiness, lines cleared). On the desktop it cleared about 400 lines an
+  hour without losing.
+
+`firmware/savers/host_test/` runs all three on a desktop for four simulated hours and prints how the
+games did (the build line is at the top of its `test.cpp`).
+
+Both games have a player seam (`Snake::steer`, `SideTetris::input`) for a Bluetooth game controller
+later: a player's move takes over from the AI for 30 seconds.
 
 ### Keeping itself running
 
@@ -153,6 +171,7 @@ prints back:
 .venv/bin/python -m officesign.cmd brightness 8
 .venv/bin/python -m officesign.cmd meeting 30 Bob --fun
 .venv/bin/python -m officesign.cmd time          # set the sign's clock from the laptop's
+.venv/bin/python -m officesign.cmd screensaver tetris
 .venv/bin/python -m officesign.cmd send w s 34 40 28
 ```
 

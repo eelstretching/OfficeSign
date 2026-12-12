@@ -116,6 +116,10 @@ void ModeController::setMode(SignMode newMode) {
     }
 }
 
+void ModeController::addSaver(SignMode saverMode, Animation* saver) {
+    animator.add((int)saverMode, saver);
+}
+
 void ModeController::saveState() {
     // A meeting can't be rebuilt after a reboot (its name and length are
     // gone), so it comes back as the clock.
@@ -125,7 +129,7 @@ void ModeController::saveState() {
 
 void ModeController::restoreState() {
     uint8_t m, b;
-    if (!sign::Health::savedState(m, b) || m > (uint8_t)SignMode::Dark) {
+    if (!sign::Health::savedState(m, b) || m > (uint8_t)SignMode::Last) {
         return;
     }
     canvas->setBrightness(b);
@@ -144,6 +148,12 @@ const char* ModeController::modeName(SignMode m) {
             return "vibe";
         case SignMode::Dark:
             return "dark";
+        case SignMode::Drips:
+            return "drips";
+        case SignMode::Snake:
+            return "snake";
+        case SignMode::Tetris:
+            return "tetris";
     }
     return "?";
 }

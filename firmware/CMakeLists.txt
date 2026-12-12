@@ -19,6 +19,9 @@ add_executable(OfficeSign
     SignHealth.cpp
     SignClock.cpp
     SignConsole.cpp
+    savers/Drips.cpp
+    savers/Snake.cpp
+    savers/SideTetris.cpp
     WireFormat.cpp
     SignMessage.cpp
     Mailbox.cpp

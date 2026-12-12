@@ -12,7 +12,19 @@
 #include "RandomAnimator.h"
 #include "SignMessage.h"
 
-enum class SignMode : uint8_t { Clock = 0, Meeting = 1, Vibe = 2, Dark = 3 };
+/// The sign's modes. Clock to Dark come from the laptop (SignMessage); the
+/// screensavers (Drips, Snake, Tetris) are picked on the console (`g`), and
+/// also play in Vibe's mix.
+enum class SignMode : uint8_t {
+    Clock = 0,
+    Meeting = 1,
+    Vibe = 2,
+    Dark = 3,
+    Drips = 4,
+    Snake = 5,
+    Tetris = 6,
+    Last = Tetris,
+};
 
 /// @brief Owns one Animator per sign mode (Clock/Meeting/Dark) plus a
 /// reference to the Vibe mode's RandomAnimator (built by main() from
@@ -32,6 +44,9 @@ class ModeController {
     void step();
 
     void setMode(SignMode newMode);
+
+    /// @brief Adds a screensaver to play when its mode is chosen.
+    void addSaver(SignMode saverMode, Animation* saver);
 
     SignMode getMode() const { return mode; }
     static const char* modeName(SignMode m);

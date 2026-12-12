@@ -97,6 +97,7 @@ void SignConsole::help() {
         "  c [0]             clock (c 0: without the weather)\n"
         "  v                 vibe mode\n"
         "  d                 go dark\n"
+        "  g <d|s|t>         screensaver: drips, snake (plays itself), sideways tetris\n"
         "  m <min> <name>    meeting mode, serious (f <min> <name>: fun)\n"
         "  w <s|c|p|r|n> <now> <high> <low>\n"
         "                    weather: sunny/cloudy/partly/rain/snow, degrees F\n"
@@ -206,6 +207,27 @@ void SignConsole::execute(char* text) {
         case 'd':
             msg.type = MessageType::GoDark;
             break;
+
+        case 'g': {
+            SignMode m;
+            switch (*arg) {
+                case 'd':
+                    m = SignMode::Drips;
+                    break;
+                case 's':
+                    m = SignMode::Snake;
+                    break;
+                case 't':
+                    m = SignMode::Tetris;
+                    break;
+                default:
+                    say("Usage: g <d|s|t> (drips, snake, tetris)\n");
+                    return;
+            }
+            controller->setMode(m);
+            say("OK\n");
+            return;
+        }
 
         case 'm':
         case 'f': {
