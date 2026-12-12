@@ -39,3 +39,10 @@ PARTICIPANT_NAME_MAX_LEN = 14
 # constant here would silently never match during scanning.
 SERVICE_UUID = "20b1c720-1391-4410-9f7f-7ece217f621c"
 CONTROL_CHARACTERISTIC_UUID = "d353ee31-9eab-4fa5-bff2-258667f6d295"
+
+# Console commands: write a command line (UTF-8, at most COMMAND_MAX_LEN
+# bytes); the output comes back as notifications, ending with one holding just
+# COMMAND_END (0x04).
+COMMAND_CHARACTERISTIC_UUID = "6c1e5b0a-6f1d-4c2b-9e43-2d7c5a1f3b90"
+COMMAND_MAX_LEN = 63
+COMMAND_END = b"\x04"

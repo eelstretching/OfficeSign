@@ -10,3 +10,9 @@ CHARACTERISTIC, GATT_DATABASE_HASH, READ,
 // characteristic is all that's needed.
 PRIMARY_SERVICE, 20B1C720-1391-4410-9F7F-7ECE217F621C
 CHARACTERISTIC, D353EE31-9EAB-4FA5-BFF2-258667F6D295, WRITE | DYNAMIC,
+
+// Console commands over Bluetooth: write a command line (the same as typed on
+// the USB serial port, e.g. "S" or "b 8"); its output comes back as
+// notifications, in pieces that fit the MTU, ending with one holding just
+// 0x04 (end of text). laptop_app's `python -m officesign.cmd` drives it.
+CHARACTERISTIC, 6C1E5B0A-6F1D-4C2B-9E43-2D7C5A1F3B90, WRITE | NOTIFY | DYNAMIC,

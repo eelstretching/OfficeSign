@@ -28,7 +28,10 @@ def encode_meeting_mode(
     tz_offset_minutes: int,
     style: MeetingStyle,
 ) -> bytes:
+    # Cut on a character boundary, so a name like "Zoë" never ends in half a
+    # UTF-8 character.
     name_bytes = participant_name.encode("utf-8")[:PARTICIPANT_NAME_MAX_LEN]
+    name_bytes = name_bytes.decode("utf-8", errors="ignore").encode("utf-8")
     name_bytes = name_bytes.ljust(PARTICIPANT_NAME_MAX_LEN, b"\x00")
     return struct.pack(
         "<BHhB14s",

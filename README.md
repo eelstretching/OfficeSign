@@ -95,6 +95,59 @@ Pico 2 W), 256 pixels each (one 32x8 panel); override with `-DNUM_OUTPUTS=`, `-D
 | `+` / `-` | Brightness (starts at 16). |
 | `p` | Which output is which: GP, renderer group/slot, output board/terminal. |
 
+## The sign's serial console
+
+OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists them.
+
+| Command | Does |
+| --- | --- |
+| `S` | Status: mode, brightness, time and where it came from, Bluetooth, core 1, boot reason, frame stats, build commit. |
+| `L` | The log, including the lines from before the last reboot. |
+| `b [n]` | Brightness 1-255; no `n` shows it. Boots at 4 (the sign faces a desk). |
+| `c [0]` | Clock (`c 0`: without the weather). |
+| `v` / `d` | Vibe mode / go dark. |
+| `g <d\|s\|t>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself). They're in Vibe's mix too. |
+| `m <min> <name>` | Meeting mode, serious; `f <min> <name>` for fun. |
+| `w <s\|c\|p\|r\|n> <now> <high> <low>` | Weather: sunny, cloudy, partly cloudy, rain, snow (degrees F). |
+| `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board. |
+| `r` | Reboot. It comes back in the same mode and brightness. |
+
+The same commands work from the laptop over Bluetooth (see below).
+
+### Screensavers
+
+- **Drips**: colored drops with fading tails fall down every column, each at its own speed.
+- **Snake** plays itself on a 64 x 16 grid (2 px cells). It takes the shortest path to the food only
+  if it could still reach its tail afterwards; otherwise it chases its tail the long way round until
+  a safe path opens up. On the desktop it reached 1022 of 1024 cells in about 2.7 hours of play.
+- **Sideways Tetris** plays itself: pieces come in at the left and fall right, in a well 10 cells
+  across (3 px cells) and 42 deep. For each piece it tries every rotation and position and scores the
+  result (stack height, holes, bumpiness, lines cleared). On the desktop it cleared about 400 lines an
+  hour without losing.
+
+`firmware/savers/host_test/` runs all three on a desktop for four simulated hours and prints how the
+games did (the build line is at the top of its `test.cpp`).
+
+Both games have a player seam (`Snake::steer`, `SideTetris::input`) for a Bluetooth game controller
+later: a player's move takes over from the AI for 30 seconds.
+
+### Keeping itself running
+
+These are the fixes the MegaTree props needed, brought over:
+
+- The radio is powered off for 250 ms and checked before use, and retried, because a warm reboot can
+  leave the RM2 wedged.
+- Core 1 (Bluetooth) beats a heartbeat while BTStack is working. If it stops for 30 s, core 0 reboots
+  the board, at most 5 times in a row (then it leaves the lights running). Core 0 feeds the hardware
+  watchdog.
+- After any reboot the sign comes back in the mode and brightness it had. After a power cut it starts
+  dark, as before.
+- The log (`L`) is kept in RAM that survives a reboot, so you can see what led up to one.
+- On the processor board the DS3231 has the time at boot, so the clock is right before the laptop
+  connects. Every DS3231 transfer has a timeout, and the I2C bus is freed first.
+- Core 1 never prints (it pauses core 0 for BTStack's flash writes); it logs, and core 0 prints the
+  log between frames.
+
 ## Running the laptop app
 
 ```sh
@@ -104,6 +157,27 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 Needs Python 3.10 or newer.
+
+The app resends the time every hour (which also picks up daylight saving) and the weather every 30
+minutes.
+
+### Commands from the laptop
+
+`python -m officesign.cmd` runs the sign's console commands over Bluetooth and prints what the sign
+prints back:
+
+```sh
+.venv/bin/python -m officesign.cmd status
+.venv/bin/python -m officesign.cmd brightness 8
+.venv/bin/python -m officesign.cmd meeting 30 Bob --fun
+.venv/bin/python -m officesign.cmd time          # set the sign's clock from the laptop's
+.venv/bin/python -m officesign.cmd screensaver tetris
+.venv/bin/python -m officesign.cmd send w s 34 40 28
+```
+
+The sign takes one Bluetooth connection. If the app is running, the command goes through it (POST
+`/api/command`); if not, `cmd` connects to the sign itself for the one command. Firmware updates stay
+on USB (`picotool load -f -x`): no WiFi needed at the office.
 
 ## Picking up newer PicoLEDs changes
 

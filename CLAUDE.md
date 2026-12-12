@@ -43,6 +43,13 @@ through the FIFO). Messages are a fixed-size, hand-rolled little-endian binary p
 firmware's C++ and the laptop app's Python `struct` module -- mirror that byte-for-byte if you touch
 the protocol, in both `firmware/SignMessage.h` and `laptop_app/officesign/protocol/`.
 
+Core 1 never prints: it logs through `SignLog` (a ring that survives reboots), which core 0 prints
+between frames. `SignHealth` reboots the board if core 1's heartbeat stops (capped at 5 in a row) and
+keeps the mode and brightness across reboots in watchdog scratch registers 1 and 2. The serial
+console (`SignConsole`, `?` for help) is also reachable over BLE through a second, command
+characteristic whose output comes back as notifications ending in 0x04 (`laptop_app/officesign/cmd.py`).
+Our files build with `-Wall -Wextra` and must stay warning-free.
+
 Two hardware gotchas:
 
 - **PIO contention at startup**: the cyw43 (WiFi/BT) driver hard-claims a specific PIO1 state machine,

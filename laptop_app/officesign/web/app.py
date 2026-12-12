@@ -21,7 +21,7 @@ from starlette.requests import Request
 
 from ..ble.reconnector import keep_connected
 from ..calendar_source.eventkit_source import next_meeting
-from ..orchestrator import AppState, run_startup_sequence
+from ..orchestrator import AppState, keep_fresh, run_startup_sequence
 from ..protocol import messages
 from ..protocol.constants import MeetingStyle, WeatherCondition
 
@@ -43,10 +43,12 @@ async def lifespan(_app: FastAPI):
     # /api/connect by hand. No-ops (just waits) if run_startup_sequence
     # already connected successfully.
     state.reconnect_task = asyncio.create_task(keep_connected(state))
+    state.refresh_task = asyncio.create_task(keep_fresh(state))
     yield
-    state.reconnect_task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await state.reconnect_task
+    for task in (state.reconnect_task, state.refresh_task):
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
     await state.sign.disconnect()
 
 
@@ -66,6 +68,10 @@ class WeatherRequest(BaseModel):
     current_f: int
     high_f: int
     low_f: int
+
+
+class CommandRequest(BaseModel):
+    line: str
 
 
 class ClockModeRequest(BaseModel):
@@ -134,6 +140,20 @@ async def api_vibe_mode():
 @app.post("/api/messages/go-dark")
 async def api_go_dark():
     return await _send_or_502(messages.encode_go_dark())
+
+
+@app.post("/api/command")
+async def api_command(body: CommandRequest):
+    """Runs a console command on the sign over Bluetooth and returns its
+    output. officesign.cmd uses this, so commands work while the app holds
+    the sign's one Bluetooth connection."""
+    try:
+        output = await state.sign.command(body.line)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc) or type(exc).__name__) from exc
+    return {"ok": True, "output": output}
 
 
 @app.get("/api/calendar/next-meeting")

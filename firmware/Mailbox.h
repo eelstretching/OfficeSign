@@ -4,12 +4,13 @@
 #pragma once
 
 #include <atomic>
+#include <stddef.h>
 
 #include "SignMessage.h"
 #include "pico/mutex.h"
 
-/// @brief Inter-core "latest message wins" mailbox. Core 1 (BluetoothServer)
-/// is the producer, core 0 (the animation loop) is the consumer.
+/// @brief Inter-core message queue. Core 1 (BluetoothServer) is the producer,
+/// core 0 (the animation loop) is the consumer.
 ///
 /// The shared SignMessage is protected by a mutex; a dedicated hardware
 /// doorbell is used purely to tell core 0 a new message is waiting -- the
@@ -28,11 +29,13 @@
 /// forever. A dedicated doorbell (same mechanism BtReadySignal already uses
 /// for the startup handshake) isn't touched by the lockout machinery at all.
 ///
-/// Concurrency contract: this is latest-wins, not a queue. If two messages
-/// are published before core 0 next calls take(), only the second is ever
-/// seen -- the first is silently dropped. That's fine for this protocol:
-/// every message type is either a one-shot mode switch or a data snapshot,
-/// none need strict ordering/delivery guarantees against each other.
+/// Concurrency contract: a small FIFO queue (kQueueLen messages). It used to
+/// be latest-wins, which silently lost messages: on every (re)connect the
+/// laptop sends SET_TIME, WEATHER and CLOCK_MODE back to back, a BLE
+/// connection interval apart (7.5-30 ms), while core 0 only looks once a
+/// 25 ms frame, so SET_TIME could be overwritten before core 0 ever saw it
+/// and the clock stayed wrong. If the queue is ever full, the oldest message
+/// is dropped (and logged).
 ///
 /// Also carries the sign's current BLE connection state -- separate from the
 /// message-passing above, since it's continuously-updated status rather than
@@ -43,13 +46,13 @@ class Mailbox {
    public:
     Mailbox();
 
-    /// @brief Producer side (core 1). Publishes msg as the latest message,
-    /// overwriting any not-yet-consumed one, then rings the doorbell.
+    /// @brief Producer side (core 1). Queues msg, dropping the oldest message
+    /// if the queue is full, then rings the doorbell.
     void publish(const SignMessage& msg);
 
-    /// @brief Consumer side (core 0). Call once per frame. Non-blocking:
-    /// checks (and clears) the doorbell and, if there's an unread message,
-    /// copies it into out and returns true.
+    /// @brief Consumer side (core 0). Non-blocking: if there's a queued
+    /// message, copies the oldest into out and returns true. Call it until it
+    /// returns false to drain the queue.
     bool take(SignMessage& out);
 
     /// @brief Producer side (core 1). Records whether the sign currently has
@@ -64,10 +67,32 @@ class Mailbox {
     /// while isConnected() is true.
     uint64_t microsSinceDisconnected() const;
 
+    /// @brief Biggest reply to a Bluetooth command; longer ones are cut.
+    static constexpr size_t kReplyMax = 2048;
+
+    /// @brief Core 0: hands core 1 the reply to the last Bluetooth command
+    /// (replacing one it hasn't sent yet).
+    void postReply(const char* text, size_t len);
+
+    /// @brief Core 1: takes the waiting reply, if there is one. buf must hold
+    /// kReplyMax bytes. Returns its length, or -1 if there's none.
+    int takeReply(char* buf);
+
+    /// @brief Messages dropped because the queue was full, ever.
+    uint32_t droppedCount() const { return dropped; }
+
    private:
+    static constexpr int kQueueLen = 8;
+
     mutex_t mutex;
-    SignMessage latest;
-    bool hasUnread = false;
+    SignMessage queue[kQueueLen];
+    int head = 0;   // The oldest queued message.
+    int count = 0;  // How many are queued.
+    uint32_t dropped = 0;
+
+    char reply[kReplyMax];
+    size_t replyLen = 0;
+    bool hasReply = false;
 
     std::atomic<bool> connected{false};
     std::atomic<uint64_t> disconnectedAtUs{0};

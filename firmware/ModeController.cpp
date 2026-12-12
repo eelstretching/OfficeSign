@@ -2,6 +2,9 @@
 
 #include "pico/aon_timer.h"
 #include "pico/time.h"
+#include "SignClock.h"
+#include "SignHealth.h"
+#include "SignLog.h"
 
 ModeController::ModeController(Canvas* canvas, Font* font,
                                RandomAnimator* vibeAnimator, Mailbox* mailbox)
@@ -9,6 +12,7 @@ ModeController::ModeController(Canvas* canvas, Font* font,
       meetingAnimation(canvas, font),
       darkAnimation(canvas),
       animator(canvas),
+      canvas(canvas),
       vibeAnimator(vibeAnimator),
       mailbox(mailbox) {
     animator.add((int)SignMode::Clock, &clockAnimation);
@@ -18,15 +22,14 @@ ModeController::ModeController(Canvas* canvas, Font* font,
 }
 
 void ModeController::handleMessage(const SignMessage& msg) {
-    printf("Received message of type %d\n", msg.type);
     switch (msg.type) {
-        case MessageType::SetTime: {
-            struct timespec ts;
-            ts.tv_sec = (time_t)msg.localEpochSeconds;
-            ts.tv_nsec = 0;
-            aon_timer_set_time(&ts);
+        case MessageType::SetTime:
+            sign::SignClock::set(msg.localEpochSeconds);
+            // Redraw now, not up to a second from now.
+            if (mode == SignMode::Clock) {
+                clockAnimation.init();
+            }
             break;
-        }
 
         case MessageType::Weather: {
             WeatherInfo info;
@@ -61,6 +64,10 @@ void ModeController::handleMessage(const SignMessage& msg) {
         case MessageType::GoDark:
             setMode(SignMode::Dark);
             break;
+
+        case MessageType::Command:
+            // main() hands these to the console, not to us.
+            break;
     }
 }
 
@@ -79,9 +86,9 @@ void ModeController::step() {
         // no laptop attached. Deliberately doesn't touch Dark Mode -- "Go
         // Dark" is an explicit instruction, and a BLE hiccup (or the laptop
         // just being asleep) shouldn't quietly turn the lights back on.
-        printf(
+        sign::signLog(
             "Vibe Mode has been running unattended for %llu seconds; falling "
-            "back to Clock Mode\n",
+            "back to Clock Mode",
             mailbox->microsSinceDisconnected() / 1000000ull);
         setMode(SignMode::Clock);
     }
@@ -101,8 +108,59 @@ void ModeController::setMode(SignMode newMode) {
         return;
     }
     mode = newMode;
+    sign::signLog("Mode: %s", modeName(mode));
+    saveState();
     animator.set((int)mode);
     if (mode == SignMode::Vibe) {
         vibeAnimator->init();
     }
+}
+
+void ModeController::addSaver(SignMode saverMode, Animation* saver) {
+    animator.add((int)saverMode, saver);
+}
+
+void ModeController::saveState() {
+    // A meeting can't be rebuilt after a reboot (its name and length are
+    // gone), so it comes back as the clock.
+    SignMode keep = mode == SignMode::Meeting ? SignMode::Clock : mode;
+    sign::Health::saveState((uint8_t)keep, canvas->getBrightness());
+}
+
+void ModeController::restoreState() {
+    uint8_t m, b;
+    if (!sign::Health::savedState(m, b) || m > (uint8_t)SignMode::Last) {
+        return;
+    }
+    canvas->setBrightness(b);
+    sign::signLog("Mode: back as it was before the reboot (%s, brightness %u)",
+                  modeName((SignMode)m), b);
+    setMode((SignMode)m);
+}
+
+const char* ModeController::modeName(SignMode m) {
+    switch (m) {
+        case SignMode::Clock:
+            return "clock";
+        case SignMode::Meeting:
+            return "meeting";
+        case SignMode::Vibe:
+            return "vibe";
+        case SignMode::Dark:
+            return "dark";
+        case SignMode::Drips:
+            return "drips";
+        case SignMode::Snake:
+            return "snake";
+        case SignMode::Tetris:
+            return "tetris";
+    }
+    return "?";
+}
+
+Animator* ModeController::currentAnimator() {
+    if (mode == SignMode::Vibe) {
+        return vibeAnimator;
+    }
+    return &animator;
 }

@@ -12,7 +12,19 @@
 #include "RandomAnimator.h"
 #include "SignMessage.h"
 
-enum class SignMode : uint8_t { Clock = 0, Meeting = 1, Vibe = 2, Dark = 3 };
+/// The sign's modes. Clock to Dark come from the laptop (SignMessage); the
+/// screensavers (Drips, Snake, Tetris) are picked on the console (`g`), and
+/// also play in Vibe's mix.
+enum class SignMode : uint8_t {
+    Clock = 0,
+    Meeting = 1,
+    Vibe = 2,
+    Dark = 3,
+    Drips = 4,
+    Snake = 5,
+    Tetris = 6,
+    Last = Tetris,
+};
 
 /// @brief Owns one Animator per sign mode (Clock/Meeting/Dark) plus a
 /// reference to the Vibe mode's RandomAnimator (built by main() from
@@ -33,6 +45,23 @@ class ModeController {
 
     void setMode(SignMode newMode);
 
+    /// @brief Adds a screensaver to play when its mode is chosen.
+    void addSaver(SignMode saverMode, Animation* saver);
+
+    SignMode getMode() const { return mode; }
+    static const char* modeName(SignMode m);
+
+    /// @brief Saves the mode and brightness so a reboot comes back to them
+    /// (SignHealth). Call after changing the brightness.
+    void saveState();
+
+    /// @brief After a reboot: goes back to the mode and brightness saveState
+    /// kept, if there are any.
+    void restoreState();
+
+    /// @brief The animator drawing the current mode, for its frame stats.
+    Animator* currentAnimator();
+
    private:
     SignMode mode = SignMode::Dark;
 
@@ -41,6 +70,8 @@ class ModeController {
     DarkAnimation darkAnimation;
 
     MapAnimator animator;
+
+    Canvas* canvas;
 
     RandomAnimator* vibeAnimator;
 

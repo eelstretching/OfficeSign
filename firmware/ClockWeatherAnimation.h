@@ -39,8 +39,8 @@ class ClockWeatherAnimation : public Animation {
     bool showWeather = true;
     uint64_t lastRenderUs = 0;
 
-    char timeBuf[24];
-    char weatherBuf[24];
+    char timeBuf[64];
+    char weatherBuf[40];
 
     // One Xpm per WeatherCondition, parsed once up front (see
     // WeatherIcons.h) rather than re-parsed every render() call.

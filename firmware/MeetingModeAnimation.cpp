@@ -24,13 +24,11 @@ void MeetingModeAnimation::configure(uint16_t newDurationMinutes, const char* ne
 }
 
 void MeetingModeAnimation::init() {
-    frame = 0;
     lastRenderUs = time_us_64();
     render();
 }
 
 bool MeetingModeAnimation::step() {
-    frame++;
     uint64_t now = time_us_64();
     // Serious style only needs to redraw once/sec (the countdown-relevant
     // parts don't change faster than that); Fun style redraws every frame so
@@ -45,8 +43,10 @@ bool MeetingModeAnimation::step() {
 
 RGB MeetingModeAnimation::accentColor() const {
     if (style == MeetingStyle::Fun) {
+        // By the clock, not by frame count: 30 hue steps a second whatever
+        // rate we're stepped at (one fixed 40 fps frame rate, PicoLEDs#10).
         RGB c;
-        c.setHue((uint8_t)(frame * 3));
+        c.setHue((uint8_t)(time_us_64() / 33333));
         return c;
     }
     return RGB::SteelBlue;

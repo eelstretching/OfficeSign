@@ -15,6 +15,10 @@ enum class MessageType : uint8_t {
     ClockMode = 0x04,
     VibeMode = 0x05,
     GoDark = 0x06,
+    // Not on the control characteristic's wire: a console command line that
+    // arrived on the command characteristic (see BluetoothServer), run on
+    // core 0 like a line typed on the serial port.
+    Command = 0x80,
 };
 
 enum class WeatherCondition : uint8_t {
@@ -33,6 +37,9 @@ enum class MeetingStyle : uint8_t {
 /// @brief Maximum length, in bytes, of a meeting participant's name as carried
 /// on the wire (see MEETING_MODE layout below).
 static constexpr uint16_t kParticipantNameMaxLen = 14;
+
+/// @brief Longest console command line that can come over Bluetooth.
+static constexpr uint16_t kCommandMaxLen = 63;
 
 /// @brief A decoded message from the laptop app. This is a single
 /// trivially-copyable, tagged class rather than a polymorphic hierarchy: the
@@ -79,6 +86,9 @@ class SignMessage {
 
     // CLOCK_MODE
     bool clockShowWeather = true;
+
+    // Command (internal): the command line, NUL-terminated.
+    char commandText[kCommandMaxLen + 1] = {};
 
     /// @brief Decodes a raw ATT-write buffer into out. Returns false on
     /// truncated or unrecognized input; out is left untouched on failure.
