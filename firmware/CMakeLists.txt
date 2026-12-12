@@ -50,9 +50,47 @@ target_include_directories(OfficeSign PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}
   ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
+# WiFi, if firmware/wifi_secrets.cmake (gitignored; see
+# wifi_secrets.cmake.example) names any networks. It's a bonus: the sign
+# joins when it can (home, a phone hotspot) for NTP and commands over TCP, and
+# everything else works without it.
+include(${CMAKE_CURRENT_LIST_DIR}/wifi_secrets.cmake OPTIONAL)
+set(SIGN_WIFI_COUNT 0)
+set(SIGN_WIFI_NETWORKS_C "")
+foreach(i 1 2 3)
+  if(DEFINED SIGN_WIFI_SSID_${i} AND NOT SIGN_WIFI_SSID_${i} STREQUAL "")
+    # Into a generated header as C strings, quotes and backslashes escaped
+    # (as MegaTree does), not as -D options that mangle them.
+    foreach(v SSID PASSWORD)
+      set(s "${SIGN_WIFI_${v}_${i}}")
+      string(REPLACE "\\" "\\\\" s "${s}")
+      string(REPLACE "\"" "\\\"" s "${s}")
+      set(${v}_C "${s}")
+    endforeach()
+    string(APPEND SIGN_WIFI_NETWORKS_C "    {\"${SSID_C}\", \"${PASSWORD_C}\"},\n")
+    math(EXPR SIGN_WIFI_COUNT "${SIGN_WIFI_COUNT} + 1")
+    message(STATUS "OfficeSign: WiFi network ${i}: ${SIGN_WIFI_SSID_${i}}")
+  endif()
+endforeach()
+
+if(SIGN_WIFI_COUNT GREATER 0)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/sign_wifi_secrets.h
+       "// Generated from firmware/wifi_secrets.cmake. Not in git.\n#pragma once\n"
+       "static const struct { const char* ssid; const char* password; } kWifiNetworks[] = {\n"
+       "${SIGN_WIFI_NETWORKS_C}};\n")
+  target_sources(OfficeSign PRIVATE SignWifi.cpp)
+  target_compile_definitions(OfficeSign PRIVATE SIGN_WIFI=1)
+  target_link_libraries(OfficeSign pico_cyw43_arch_lwip_threadsafe_background pico_lwip_mdns)
+  # SignWifi.cpp is ours too: warning-free under -Wall -Wextra.
+  set_source_files_properties(SignWifi.cpp PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+else()
+  message(STATUS "OfficeSign: no WiFi networks (firmware/wifi_secrets.cmake), so Bluetooth and USB only")
+  target_compile_definitions(OfficeSign PRIVATE SIGN_WIFI=0)
+  target_link_libraries(OfficeSign pico_cyw43_arch_none)
+endif()
+
 target_link_libraries(OfficeSign
   PicoLEDs
-  pico_cyw43_arch_none
   pico_btstack_cyw43
   pico_btstack_ble
   pico_multicore

@@ -65,7 +65,7 @@ static bool isDst(int64_t utc) {
 }
 
 /// @brief Local time (seconds since 1970, as if UTC) for a UTC time.
-[[maybe_unused]] static int64_t utcToLocal(int64_t utc) {
+int64_t SignClock::utcToLocal(int64_t utc) {
     return utc + (int64_t)SIGN_UTC_OFFSET_MINUTES * 60 + (isDst(utc) ? 3600 : 0);
 }
 
@@ -232,7 +232,7 @@ void SignClock::start() {
             } else if (!rtcRead(seconds)) {
                 snprintf(statusText, sizeof statusText, "DS3231 read failed");
             } else {
-                setAon(utcToLocal(seconds));
+                setAon(SignClock::utcToLocal(seconds));
                 timeSet = true;
                 snprintf(statusText, sizeof statusText, "from the DS3231 (UTC) at boot, shown as %s",
                          isDst(seconds) ? "EDT" : "EST");
@@ -245,15 +245,15 @@ void SignClock::start() {
     }
 }
 
-void SignClock::set(int64_t localEpochSeconds) {
+void SignClock::set(int64_t localEpochSeconds, const char* from) {
     setAon(localEpochSeconds);
     timeSet = true;
     if (!rtcOk) {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial (no DS3231 to keep it)");
+        snprintf(statusText, sizeof statusText, "set by %s (no DS3231 to keep it)", from);
     } else if (rtcWrite(localToUtc(localEpochSeconds))) {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial, saved in the DS3231 as UTC");
+        snprintf(statusText, sizeof statusText, "set by %s, saved in the DS3231 as UTC", from);
     } else {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial; DS3231 write FAILED");
+        snprintf(statusText, sizeof statusText, "set by %s; DS3231 write FAILED", from);
         signLog("Clock: couldn't write the DS3231");
     }
 }
@@ -265,10 +265,10 @@ void SignClock::start() {
     snprintf(statusText, sizeof statusText, "not set yet (no RTC on this board)");
 }
 
-void SignClock::set(int64_t localEpochSeconds) {
+void SignClock::set(int64_t localEpochSeconds, const char* from) {
     setAon(localEpochSeconds);
     timeSet = true;
-    snprintf(statusText, sizeof statusText, "set over BLE/serial (no RTC on this board)");
+    snprintf(statusText, sizeof statusText, "set by %s (no RTC on this board)", from);
 }
 
 #endif

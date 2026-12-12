@@ -24,7 +24,10 @@ ModeController::ModeController(Canvas* canvas, Font* font,
 void ModeController::handleMessage(const SignMessage& msg) {
     switch (msg.type) {
         case MessageType::SetTime:
-            sign::SignClock::set(msg.localEpochSeconds);
+            sign::SignClock::set(msg.localEpochSeconds,
+                                 msg.timeFrom == TimeFrom::Ntp      ? "NTP"
+                                 : msg.timeFrom == TimeFrom::Serial ? "the console"
+                                                                    : "the laptop");
             // Redraw now, not up to a second from now.
             if (mode == SignMode::Clock) {
                 clockAnimation.init();

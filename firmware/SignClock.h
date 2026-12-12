@@ -28,7 +28,11 @@ class SignClock {
 
     /// @brief Sets the time (local seconds since 1970) and saves it in the
     /// DS3231.
-    static void set(int64_t localEpochSeconds);
+    static void set(int64_t localEpochSeconds, const char* from);
+
+    /// @brief Local time (seconds since 1970, as if UTC) for a UTC time, in
+    /// the sign's time zone. Safe on either core.
+    static int64_t utcToLocal(int64_t utc);
 
     /// @brief Whether the time has been set (from the DS3231, the laptop or
     /// `t`) since boot.

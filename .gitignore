@@ -8,3 +8,6 @@ build-*/
 laptop_app/.venv/
 
 .DS_Store
+
+# WiFi networks for the sign (firmware/wifi_secrets.cmake.example)
+firmware/wifi_secrets.cmake

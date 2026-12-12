@@ -70,13 +70,16 @@ class Mailbox {
     /// @brief Biggest reply to a Bluetooth command; longer ones are cut.
     static constexpr size_t kReplyMax = 2048;
 
-    /// @brief Core 0: hands core 1 the reply to the last Bluetooth command
-    /// (replacing one it hasn't sent yet).
-    void postReply(const char* text, size_t len);
+    /// @brief Where a command came from, so its reply goes back there.
+    enum ReplyTo : uint8_t { Bluetooth = 0, Tcp = 1, kReplyTos = 2 };
 
-    /// @brief Core 1: takes the waiting reply, if there is one. buf must hold
-    /// kReplyMax bytes. Returns its length, or -1 if there's none.
-    int takeReply(char* buf);
+    /// @brief Core 0: hands core 1 the reply to the last command from `to`
+    /// (replacing one it hasn't sent yet).
+    void postReply(ReplyTo to, const char* text, size_t len);
+
+    /// @brief Core 1: takes the waiting reply for `to`, if there is one. buf
+    /// must hold kReplyMax bytes. Returns its length, or -1 if there's none.
+    int takeReply(ReplyTo to, char* buf);
 
     /// @brief Messages dropped because the queue was full, ever.
     uint32_t droppedCount() const { return dropped; }
@@ -90,9 +93,9 @@ class Mailbox {
     int count = 0;  // How many are queued.
     uint32_t dropped = 0;
 
-    char reply[kReplyMax];
-    size_t replyLen = 0;
-    bool hasReply = false;
+    char reply[kReplyTos][kReplyMax];
+    size_t replyLen[kReplyTos] = {};
+    bool hasReply[kReplyTos] = {};
 
     std::atomic<bool> connected{false};
     std::atomic<uint64_t> disconnectedAtUs{0};

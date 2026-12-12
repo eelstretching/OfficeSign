@@ -114,6 +114,23 @@ OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists th
 
 The same commands work from the laptop over Bluetooth (see below).
 
+### WiFi (when it can)
+
+The sign can't count on WiFi at the office, so it's a bonus. List up to three networks in
+`firmware/wifi_secrets.cmake` (gitignored; copy `firmware/wifi_secrets.cmake.example`), e.g. home and a
+phone hotspot, and rebuild. The sign tries them in order, and if none is there it tries again later
+(every 30 s, backing off to 5 minutes), so a hotspot switched on later gets picked up. When it's on:
+
+- NTP sets the clock (and the DS3231) when it joins and every 4 hours.
+- The console takes commands over TCP port 4244: `python -m officesign.cmd --host officesign.local
+  status` (or `nc officesign.local 4244`). Each reply ends with the prompt `officesign> `.
+- It answers to `officesign.local`.
+
+`S` shows the WiFi state. Bluetooth, USB serial and everything else work the same without it. The
+radio only does 2.4 GHz: on an iPhone hotspot turn on Settings > Personal Hotspot > Maximize
+Compatibility. Without `wifi_secrets.cmake` the build has no WiFi at all (the credentials are baked
+in, so build it on your Mac; no WiFi UF2s go in the shared builds folder).
+
 ### Screensavers
 
 - **Drips**: colored drops with fading tails fall down every column, each at its own speed.

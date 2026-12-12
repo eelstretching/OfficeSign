@@ -59,24 +59,24 @@ void Mailbox::setConnected(bool isConnected) {
 
 uint64_t Mailbox::microsSinceDisconnected() const { return time_us_64() - disconnectedAtUs; }
 
-void Mailbox::postReply(const char* text, size_t len) {
+void Mailbox::postReply(ReplyTo to, const char* text, size_t len) {
     if (len > kReplyMax) {
         len = kReplyMax;
     }
     mutex_enter_blocking(&mutex);
-    memcpy(reply, text, len);
-    replyLen = len;
-    hasReply = true;
+    memcpy(reply[to], text, len);
+    replyLen[to] = len;
+    hasReply[to] = true;
     mutex_exit(&mutex);
 }
 
-int Mailbox::takeReply(char* buf) {
+int Mailbox::takeReply(ReplyTo to, char* buf) {
     int len = -1;
     mutex_enter_blocking(&mutex);
-    if (hasReply) {
-        memcpy(buf, reply, replyLen);
-        len = (int)replyLen;
-        hasReply = false;
+    if (hasReply[to]) {
+        memcpy(buf, reply[to], replyLen[to]);
+        len = (int)replyLen[to];
+        hasReply[to] = false;
     }
     mutex_exit(&mutex);
     return len;

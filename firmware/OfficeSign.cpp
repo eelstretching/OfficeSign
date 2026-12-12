@@ -164,7 +164,7 @@ int main() {
         SignMessage msg;
         while (gMailbox.take(msg)) {
             if (msg.type == MessageType::Command) {
-                console.executeForBluetooth(msg.commandText);
+                console.executeRemote(msg.commandText, msg.commandFrom);
             } else {
                 controller.handleMessage(msg);
             }
