@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 /// @brief One-shot startup handshake between the two cores, used to avoid a
 /// PIO state-machine claim race: the cyw43 driver needs a specific state
 /// machine on PIO1 (CYW43_SPI_PIO), while Renderer::setup() dynamically
@@ -24,9 +26,10 @@ class BtReadySignal {
     /// claim is done).
     static void signalReady();
 
-    /// @brief Core 0, before canvas.setup(). Busy-waits until core 1 signals,
-    /// then clears the doorbell.
-    static void waitForReady();
+    /// @brief Core 0, before canvas.setup(). Waits until core 1 signals, then
+    /// clears the doorbell. Returns false if it hasn't after timeoutMs (core 1
+    /// hung bringing the radio up).
+    static bool waitForReady(uint32_t timeoutMs);
 
    private:
     static int doorbellNum;

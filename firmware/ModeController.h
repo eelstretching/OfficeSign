@@ -33,6 +33,20 @@ class ModeController {
 
     void setMode(SignMode newMode);
 
+    SignMode getMode() const { return mode; }
+    static const char* modeName(SignMode m);
+
+    /// @brief Saves the mode and brightness so a reboot comes back to them
+    /// (SignHealth). Call after changing the brightness.
+    void saveState();
+
+    /// @brief After a reboot: goes back to the mode and brightness saveState
+    /// kept, if there are any.
+    void restoreState();
+
+    /// @brief The animator drawing the current mode, for its frame stats.
+    Animator* currentAnimator();
+
    private:
     SignMode mode = SignMode::Dark;
 
@@ -41,6 +55,8 @@ class ModeController {
     DarkAnimation darkAnimation;
 
     MapAnimator animator;
+
+    Canvas* canvas;
 
     RandomAnimator* vibeAnimator;
 

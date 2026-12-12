@@ -30,6 +30,12 @@ class BluetoothServer {
 
     btstack_packet_callback_registration_t hciEventReg;
     btstack_packet_callback_registration_t smEventReg;
+    btstack_timer_source_t beatTimer;
+    bool hciWorking = false;
+    uint64_t startUs = 0;
+
+    void onBeat();
+    static void beatTrampoline(btstack_timer_source_t* timer);
 
     void setupBluetoothStack();
     void onPacket(uint8_t packetType, uint16_t channel, uint8_t* packet, uint16_t size);

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "pico/multicore.h"
 #include "pico/platform.h"
+#include "pico/time.h"
 
 int BtReadySignal::doorbellNum = -1;
 
@@ -14,11 +15,14 @@ void BtReadySignal::claim() {
 
 void BtReadySignal::signalReady() { multicore_doorbell_set_other_core(doorbellNum); }
 
-void BtReadySignal::waitForReady() {
-    printf("BtReadySignal waiting for ready on doorbell %d on %d\n", doorbellNum, get_core_num());
+bool BtReadySignal::waitForReady(uint32_t timeoutMs) {
+    absolute_time_t deadline = make_timeout_time_ms(timeoutMs);
     while (!multicore_doorbell_is_set_current_core(doorbellNum)) {
+        if (time_reached(deadline)) {
+            return false;
+        }
         tight_loop_contents();
     }
     multicore_doorbell_clear_current_core(doorbellNum);
-    printf("BtReadySignal received ready on doorbell %d on %d\n", doorbellNum, get_core_num());
+    return true;
 }

@@ -41,6 +41,11 @@ endif()
 
 # The PicoLEDs library, from the submodule (just the library, not its examples).
 add_subdirectory(PicoLEDs/src PicoLEDs)
+# PicoLEDs' headers don't build cleanly under -Wall -Wextra, so treat them as
+# system headers (as MegaTree does).
+get_target_property(PICOLEDS_INCLUDES PicoLEDs INTERFACE_INCLUDE_DIRECTORIES)
+set_target_properties(PicoLEDs PROPERTIES
+    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${PICOLEDS_INCLUDES}")
 
 add_subdirectory(firmware/strand_test)
 add_subdirectory(firmware/sign_test)

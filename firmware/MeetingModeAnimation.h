@@ -32,7 +32,6 @@ class MeetingModeAnimation : public Animation {
     MeetingStyle style = MeetingStyle::Serious;
 
     uint64_t lastRenderUs = 0;
-    uint32_t frame = 0;
 
     char durationBuf[24];
     char theirTimeBuf[24];

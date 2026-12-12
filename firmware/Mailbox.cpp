@@ -2,6 +2,7 @@
 
 #include "pico/multicore.h"
 #include "pico/time.h"
+#include "SignLog.h"
 
 Mailbox::Mailbox() {
     mutex_init(&mutex);
@@ -10,25 +11,37 @@ Mailbox::Mailbox() {
 }
 
 void Mailbox::publish(const SignMessage& msg) {
+    bool full = false;
     mutex_enter_blocking(&mutex);
-    latest = msg;
-    hasUnread = true;
+    if (count == kQueueLen) {
+        head = (head + 1) % kQueueLen;
+        count--;
+        dropped++;
+        full = true;
+    }
+    queue[(head + count) % kQueueLen] = msg;
+    count++;
     mutex_exit(&mutex);
+    if (full) {
+        sign::signLog("Mailbox: queue full, dropped the oldest message");
+    }
 
     multicore_doorbell_set_other_core(doorbellNum);
 }
 
 bool Mailbox::take(SignMessage& out) {
-    if (!multicore_doorbell_is_set_current_core(doorbellNum)) {
-        return false;
+    // The doorbell only says something arrived; the count says how much. Clear
+    // it before looking, so a message published after we look rings it again.
+    if (multicore_doorbell_is_set_current_core(doorbellNum)) {
+        multicore_doorbell_clear_current_core(doorbellNum);
     }
-    multicore_doorbell_clear_current_core(doorbellNum);
 
     bool got = false;
     mutex_enter_blocking(&mutex);
-    if (hasUnread) {
-        out = latest;
-        hasUnread = false;
+    if (count > 0) {
+        out = queue[head];
+        head = (head + 1) % kQueueLen;
+        count--;
         got = true;
     }
     mutex_exit(&mutex);

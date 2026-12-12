@@ -15,6 +15,10 @@
 #include "RainbowWipe.h"
 #include "RandomAnimator.h"
 #include "ScrollWipe.h"
+#include "SignClock.h"
+#include "SignConsole.h"
+#include "SignHealth.h"
+#include "SignLog.h"
 #include "pico/aon_timer.h"
 #include "pico/flash.h"
 #include "pico/multicore.h"
@@ -26,6 +30,15 @@
 #include "SignLayout.h"
 
 static Mailbox gMailbox;
+
+// The sign faces a desk from a few feet away: 64 is too bright to look at.
+// Boot and the boot splash are at this; `b` changes it (and a reboot keeps
+// what `b` set).
+static constexpr uint8_t kBootBrightness = 4;
+
+// How long core 0 waits for core 1 to bring the radio up before deciding
+// it's hung. A healthy bring-up takes well under a second.
+static constexpr uint32_t kRadioReadyTimeoutMs = 15000;
 
 // cyw43 + all of BTStack (HCI/L2CAP/SM/ATT) plus our own packet handlers run
 // on core 1's stack, and need more than the 4KB the default
@@ -42,11 +55,13 @@ static void core1Entry() {
 
 int main() {
     stdio_init_all();
-    sleep_ms(1000);
-    // Seed the always-on timer with whatever gettimeofday() returns (likely
-    // the epoch on a cold boot) so reads are well-defined before the laptop
-    // app sends its first SET_TIME message.
-    aon_timer_start_with_timeofday();
+    sign::SignLog::init();
+    sign::Health::init();
+    sign::signLog("OfficeSign starting (%s); ? for help", sign::Health::bootReason());
+
+    // The time: from the DS3231 on the processor board if it has a good one,
+    // else 1970 until the laptop (or `t`) sets it.
+    sign::SignClock::start();
 
     // Core 1 brings up BTStack, which persists its link keys/device DB to
     // flash (see NVM_NUM_LINK_KEYS etc. in btstack_config.h) via
@@ -62,7 +77,13 @@ int main() {
     // signals it's done.
     BtReadySignal::claim();
     multicore_launch_core1_with_stack(core1Entry, core1Stack, sizeof(core1Stack));
-    BtReadySignal::waitForReady();
+    if (!BtReadySignal::waitForReady(kRadioReadyTimeoutMs)) {
+        // Core 1 hung bringing the radio up. Reboot (a few times at most); if
+        // it's given up on that, go on: the renderer might take the radio's
+        // state machine, but core 1 isn't using it anyway.
+        sign::Health::core1Stuck("radio bring-up never finished");
+    }
+    sign::SignLog::drain(16);
 
     // Build the panel grid for the sign. Each Panel is one pin's worth of
     // zig-zag-wired LEDs forming a PANEL_WIDTH x PANEL_HEIGHT block; the
@@ -76,7 +97,7 @@ int main() {
         }
     }
     canvas.setup();
-    canvas.setBrightness(16);
+    canvas.setBrightness(kBootBrightness);
     canvas.clear();
     canvas.show();
 
@@ -85,6 +106,9 @@ int main() {
     font.render(&canvas, "Secret Collect!", 0, 3, RGB::Green);
     canvas.show();
     sleep_ms(2000);
+
+    // From here core 0 draws a frame every 25 ms, so a hung core 0 reboots.
+    sign::Health::startWatchdog();
 
     // Vibe Mode: a reasonable starting playlist built from existing
     // animation building blocks, following the same pattern CampSign uses
@@ -116,12 +140,19 @@ int main() {
     // and clears the canvas as part of construction, so the sign starts dark
     // until the laptop app sends a mode-switching message.
     ModeController controller(&canvas, &font, &vibeAnimator, &gMailbox);
+    // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
+    // showing; after a power cut, start dark as always.
+    controller.restoreState();
+    sign::SignConsole console(&controller, &canvas, &gMailbox);
 
     while (true) {
         SignMessage msg;
-        if (gMailbox.take(msg)) {
+        while (gMailbox.take(msg)) {
             controller.handleMessage(msg);
         }
-        controller.step();
+        console.poll();
+        controller.step();  // Waits for the next 25 ms frame.
+        sign::SignLog::drain(4);
+        sign::Health::watch();
     }
 }
