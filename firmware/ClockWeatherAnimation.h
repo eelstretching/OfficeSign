@@ -5,7 +5,7 @@
 
 #include "Animation.h"
 #include "SignMessage.h"
-#include "Font.h"
+#include "SignFonts.h"
 #include "Xpm.h"
 
 /// @brief Info cached from the most recent WEATHER message.
@@ -25,7 +25,7 @@ struct WeatherInfo {
 /// wrapping Animator never rotates it out on its own.
 class ClockWeatherAnimation : public Animation {
    public:
-    ClockWeatherAnimation(Canvas* canvas, Font* font);
+    ClockWeatherAnimation(Canvas* canvas, const SignFonts& fonts);
 
     void init() override;
     bool step() override;
@@ -34,12 +34,13 @@ class ClockWeatherAnimation : public Animation {
     void setShowWeather(bool show);
 
    private:
-    Font* font;
+    SignFonts fonts;
     WeatherInfo weather;
     bool showWeather = true;
     uint64_t lastRenderUs = 0;
 
-    char timeBuf[64];
+    char timeBuf[32];
+    char dateBuf[16];
     char weatherBuf[40];
 
     // One Xpm per WeatherCondition, parsed once up front (see

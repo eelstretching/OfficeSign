@@ -33,7 +33,7 @@ enum class SignMode : uint8_t {
 /// existing Animator/Animation framework unchanged.
 class ModeController {
    public:
-    ModeController(Canvas* canvas, Font* font, RandomAnimator* vibeAnimator, Mailbox* mailbox);
+    ModeController(Canvas* canvas, const SignFonts& fonts, RandomAnimator* vibeAnimator, Mailbox* mailbox);
 
     /// @brief Dispatches a decoded message: sets the RTC, caches weather,
     /// configures a mode's animation, and/or switches modes.

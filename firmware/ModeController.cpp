@@ -6,10 +6,10 @@
 #include "SignHealth.h"
 #include "SignLog.h"
 
-ModeController::ModeController(Canvas* canvas, Font* font,
+ModeController::ModeController(Canvas* canvas, const SignFonts& fonts,
                                RandomAnimator* vibeAnimator, Mailbox* mailbox)
-    : clockAnimation(canvas, font),
-      meetingAnimation(canvas, font),
+    : clockAnimation(canvas, fonts),
+      meetingAnimation(canvas, fonts),
       darkAnimation(canvas),
       animator(canvas),
       canvas(canvas),
