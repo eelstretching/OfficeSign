@@ -19,6 +19,7 @@
 #include "SignHealth.h"
 #include "SignFonts.h"
 #include "SignLog.h"
+#include "savers/DaliClock.h"
 #include "savers/Drips.h"
 #include "savers/SideTetris.h"
 #include "savers/Snake.h"
@@ -117,6 +118,9 @@ int main() {
     fonts.text = &text;
     fonts.large = &large;
     fonts.huge = &huge;
+    // Melting clock digits (a few KB of runs each, so on the heap).
+    fonts.daliLarge = new sign::DaliFace(font_spleen_8x16);
+    fonts.daliHuge = new sign::DaliFace(font_spleen_16x32, 28, true);
 
     const char* splash = "Secret Collect!";
     large.render(&canvas, splash,
@@ -159,9 +163,11 @@ int main() {
     sign::Drips* drips = new sign::Drips(&canvas);
     sign::Snake* snake = new sign::Snake(&canvas);
     sign::SideTetris* tetris = new sign::SideTetris(&canvas);
+    sign::DaliClock* dali = new sign::DaliClock(&canvas, fonts.daliHuge);
     vibeAnimator.addTimed(drips, 30000);
     vibeAnimator.addTimed(snake, 60000);
     vibeAnimator.addTimed(tetris, 60000);
+    vibeAnimator.addTimed(dali, 30000);
 
     // ModeController boots into SignMode::Dark itself (see ModeController.h)
     // and clears the canvas as part of construction, so the sign starts dark
@@ -170,6 +176,7 @@ int main() {
     controller.addSaver(SignMode::Drips, drips);
     controller.addSaver(SignMode::Snake, snake);
     controller.addSaver(SignMode::Tetris, tetris);
+    controller.addSaver(SignMode::Dali, dali);
     // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
     // showing; after a power cut, start dark as always.
     controller.restoreState();

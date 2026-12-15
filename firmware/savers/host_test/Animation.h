@@ -6,7 +6,8 @@
 #include <stdio.h>
 typedef unsigned int uint;
 struct RGB { uint8_t r=0,g=0,b=0; RGB(){} RGB(int r_,int g_,int b_):r(r_),g(g_),b(b_){}
-  RGB& nscale8(uint8_t s){r=r*s/255;g=g*s/255;b=b*s/255;return *this;} };
+  RGB& nscale8(uint8_t s){r=r*s/255;g=g*s/255;b=b*s/255;return *this;}
+  RGB& setHue(uint8_t h){r=255-h;g=h;b=128;return *this;} };
 struct Canvas { int W=128,H=32; RGB px[32][128];
   uint getWidth(){return W;} uint getHeight(){return H;}
   void clear(){memset(px,0,sizeof px);}

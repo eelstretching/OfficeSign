@@ -13,7 +13,7 @@
 #include "SignMessage.h"
 
 /// The sign's modes. Clock to Dark come from the laptop (SignMessage); the
-/// screensavers (Drips, Snake, Tetris) are picked on the console (`g`), and
+/// screensavers (Drips, Snake, Tetris, Dali) are picked on the console (`g`), and
 /// also play in Vibe's mix.
 enum class SignMode : uint8_t {
     Clock = 0,
@@ -23,7 +23,8 @@ enum class SignMode : uint8_t {
     Drips = 4,
     Snake = 5,
     Tetris = 6,
-    Last = Tetris,
+    Dali = 7,
+    Last = Dali,
 };
 
 /// @brief Owns one Animator per sign mode (Clock/Meeting/Dark) plus a

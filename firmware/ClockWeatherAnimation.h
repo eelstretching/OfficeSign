@@ -6,6 +6,7 @@
 #include "Animation.h"
 #include "SignMessage.h"
 #include "SignFonts.h"
+#include "savers/DaliClock.h"
 #include "Xpm.h"
 
 /// @brief Info cached from the most recent WEATHER message.
@@ -41,6 +42,7 @@ class ClockWeatherAnimation : public Animation {
 
     char timeBuf[32];
     char dateBuf[16];
+    sign::DaliText timeText;  // The time melts from one second to the next.
     char weatherBuf[40];
 
     // One Xpm per WeatherCondition, parsed once up front (see

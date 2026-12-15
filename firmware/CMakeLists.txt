@@ -22,6 +22,7 @@ add_executable(OfficeSign
     savers/Drips.cpp
     savers/Snake.cpp
     savers/SideTetris.cpp
+    savers/DaliClock.cpp
     WireFormat.cpp
     SignMessage.cpp
     Mailbox.cpp

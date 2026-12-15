@@ -50,7 +50,7 @@ def build_line(args: argparse.Namespace) -> str:
     if c == "dark":
         return "d"
     if c == "screensaver":
-        return f"g {args.which[0]}"
+        return "g " + {"drips": "d", "snake": "s", "tetris": "t", "dali": "m"}[args.which]
     if c == "meeting":
         return f"{'f' if args.fun else 'm'} {args.minutes} {' '.join(args.name)}"
     if c == "weather":
@@ -139,8 +139,8 @@ def main() -> None:
     c.add_argument("--no-weather", action="store_true")
     sub.add_parser("vibe", help="vibe mode (v)")
     sub.add_parser("dark", help="go dark (d)")
-    g = sub.add_parser("screensaver", help="drips, snake (plays itself) or sideways tetris (g)")
-    g.add_argument("which", choices=["drips", "snake", "tetris"])
+    g = sub.add_parser("screensaver", help="drips, snake (plays itself), sideways tetris or the melting Dali clock (g)")
+    g.add_argument("which", choices=["drips", "snake", "tetris", "dali"])
     m = sub.add_parser("meeting", help="meeting mode (m, or f with --fun)")
     m.add_argument("minutes", type=int)
     m.add_argument("name", nargs="+")
