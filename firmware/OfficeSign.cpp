@@ -1,6 +1,5 @@
 #include <stdlib.h>
 
-#include "6x10_font.h"
 #include "ArrayColorMap.h"
 #include "BDFFont.h"
 #include "BluetoothServer.h"
@@ -18,8 +17,11 @@
 #include "SignClock.h"
 #include "SignConsole.h"
 #include "SignHealth.h"
+#include "SignFonts.h"
 #include "SignLog.h"
+#include "savers/DaliClock.h"
 #include "savers/Drips.h"
+#include "savers/SandClock.h"
 #include "savers/SideTetris.h"
 #include "savers/Snake.h"
 #include "pico/aon_timer.h"
@@ -31,6 +33,10 @@
 
 // The panel grid and which output drives each panel.
 #include "SignLayout.h"
+#include "spleen_16x32_font.h"
+#include "spleen_5x8_font.h"
+#include "spleen_6x12_font.h"
+#include "spleen_8x16_font.h"
 
 static Mailbox gMailbox;
 
@@ -104,9 +110,23 @@ int main() {
     canvas.clear();
     canvas.show();
 
-    BDFFont font(font_6x10);
+    BDFFont small(font_spleen_5x8);
+    BDFFont text(font_spleen_6x12);
+    BDFFont large(font_spleen_8x16);
+    BDFFont huge(font_spleen_16x32);
+    SignFonts fonts;
+    fonts.small = &small;
+    fonts.text = &text;
+    fonts.large = &large;
+    fonts.huge = &huge;
+    // Melting clock digits (a few KB of runs each, so on the heap).
+    fonts.daliLarge = new sign::DaliFace(font_spleen_8x16);
+    fonts.daliHuge = new sign::DaliFace(font_spleen_16x32, 28, true);
 
-    font.render(&canvas, "Secret Collect!", 0, 3, RGB::Green);
+    const char* splash = "Secret Collect!";
+    large.render(&canvas, splash,
+                 (static_cast<int>(canvas.getWidth()) - static_cast<int>(large.getWidth(splash))) / 2,
+                 11, RGB::Green);
     canvas.show();
     sleep_ms(2000);
 
@@ -144,17 +164,26 @@ int main() {
     sign::Drips* drips = new sign::Drips(&canvas);
     sign::Snake* snake = new sign::Snake(&canvas);
     sign::SideTetris* tetris = new sign::SideTetris(&canvas);
+    sign::DaliClock* dali = new sign::DaliClock(&canvas, fonts.daliHuge);
+    sign::SandClock* sand = new sign::SandClock(&canvas, fonts.daliHuge);
+    sign::SandClock* hourglass = new sign::SandClock(&canvas, fonts.daliHuge, true);
     vibeAnimator.addTimed(drips, 30000);
     vibeAnimator.addTimed(snake, 60000);
     vibeAnimator.addTimed(tetris, 60000);
+    vibeAnimator.addTimed(dali, 30000);
+    vibeAnimator.addTimed(sand, 30000);
+    vibeAnimator.addTimed(hourglass, 60000);
 
     // ModeController boots into SignMode::Dark itself (see ModeController.h)
     // and clears the canvas as part of construction, so the sign starts dark
     // until the laptop app sends a mode-switching message.
-    ModeController controller(&canvas, &font, &vibeAnimator, &gMailbox);
+    ModeController controller(&canvas, fonts, &vibeAnimator, &gMailbox);
     controller.addSaver(SignMode::Drips, drips);
     controller.addSaver(SignMode::Snake, snake);
     controller.addSaver(SignMode::Tetris, tetris);
+    controller.addSaver(SignMode::Dali, dali);
+    controller.addSaver(SignMode::Sand, sand);
+    controller.addSaver(SignMode::Hourglass, hourglass);
     // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
     // showing; after a power cut, start dark as always.
     controller.restoreState();
@@ -164,7 +193,7 @@ int main() {
         SignMessage msg;
         while (gMailbox.take(msg)) {
             if (msg.type == MessageType::Command) {
-                console.executeForBluetooth(msg.commandText);
+                console.executeRemote(msg.commandText, msg.commandFrom);
             } else {
                 controller.handleMessage(msg);
             }

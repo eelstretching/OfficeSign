@@ -9,8 +9,8 @@
 
 #define S_IN_US 1000000ull
 
-MeetingModeAnimation::MeetingModeAnimation(Canvas* canvas, Font* font)
-    : Animation(canvas, nullptr), font(font) {
+MeetingModeAnimation::MeetingModeAnimation(Canvas* canvas, const SignFonts& fonts)
+    : Animation(canvas, nullptr), fonts(fonts) {
     fps = 10;  // smooth enough for the Fun-mode color cycle
 }
 
@@ -63,8 +63,16 @@ void MeetingModeAnimation::render() {
     snprintf(theirTimeBuf, sizeof(theirTimeBuf), "THEIRS %02d:%02d", theirTm.tm_hour,
              theirTm.tm_min);
 
+    // Top: who, in Spleen 8x16 (6x12, then 5x8, if the name is too long),
+    // rows 19-28. Bottom: "30 MIN  THEIRS 14:00" in 6x12, rows 4-11.
+    snprintf(detailBuf, sizeof(detailBuf), "%s  %s", durationBuf, theirTimeBuf);
+    constexpr int kMargin = 2;
+    uint room = canvas->getWidth() - 2 * kMargin;
+
     canvas->clear();
-    font->render(canvas, participantName, 2, 16, accentColor());
-    font->render(canvas, durationBuf, 2, 8, RGB::White);
-    font->render(canvas, theirTimeBuf, 2, 0, RGB::White);
+    Font* nameFont = SignFonts::fit(participantName, room, fonts.large, fonts.text, fonts.small);
+    nameFont->render(canvas, participantName, kMargin, nameFont == fonts.large ? 19 : 20,
+                     accentColor());
+    Font* detailFont = SignFonts::fit(detailBuf, room, fonts.text, fonts.small);
+    detailFont->render(canvas, detailBuf, kMargin, 4, RGB::White);
 }

@@ -21,6 +21,10 @@ enum class MessageType : uint8_t {
     Command = 0x80,
 };
 
+/// @brief Where a SET_TIME came from (not on the wire: the laptop's are
+/// always Laptop).
+enum class TimeFrom : uint8_t { Laptop = 0, Serial = 1, Ntp = 2 };
+
 enum class WeatherCondition : uint8_t {
     Sunny = 0,
     Cloudy = 1,
@@ -71,6 +75,7 @@ class SignMessage {
     // displays whatever it's told, and MeetingMode's tzOffsetMinutes is a
     // simple relative delta added on top of that displayed time.
     int64_t localEpochSeconds = 0;
+    TimeFrom timeFrom = TimeFrom::Laptop;
 
     // MEETING_MODE
     uint16_t meetingDurationMinutes = 0;
@@ -87,8 +92,10 @@ class SignMessage {
     // CLOCK_MODE
     bool clockShowWeather = true;
 
-    // Command (internal): the command line, NUL-terminated.
+    // Command (internal): the command line, NUL-terminated, and where it came
+    // from (a ReplyTo), so its output goes back there.
     char commandText[kCommandMaxLen + 1] = {};
+    uint8_t commandFrom = 0;
 
     /// @brief Decodes a raw ATT-write buffer into out. Returns false on
     /// truncated or unrecognized input; out is left untouched on failure.

@@ -5,7 +5,7 @@
 
 #include "Animation.h"
 #include "SignMessage.h"
-#include "Font.h"
+#include "SignFonts.h"
 
 /// @brief The sign's "Meeting Mode" display: who the meeting is with, how
 /// long it runs, and their computed local time (the sign's own displayed
@@ -16,7 +16,7 @@
 /// elapses.
 class MeetingModeAnimation : public Animation {
    public:
-    MeetingModeAnimation(Canvas* canvas, Font* font);
+    MeetingModeAnimation(Canvas* canvas, const SignFonts& fonts);
 
     void init() override;
     bool step() override;
@@ -25,7 +25,7 @@ class MeetingModeAnimation : public Animation {
                     int16_t newTzOffsetMinutes, MeetingStyle newStyle);
 
    private:
-    Font* font;
+    SignFonts fonts;
     char participantName[kParticipantNameMaxLen + 1] = {};
     uint16_t durationMinutes = 0;
     int16_t tzOffsetMinutes = 0;
@@ -35,6 +35,7 @@ class MeetingModeAnimation : public Animation {
 
     char durationBuf[24];
     char theirTimeBuf[24];
+    char detailBuf[56];
 
     void render();
     RGB accentColor() const;

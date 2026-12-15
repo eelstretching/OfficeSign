@@ -6,10 +6,10 @@
 #include "SignHealth.h"
 #include "SignLog.h"
 
-ModeController::ModeController(Canvas* canvas, Font* font,
+ModeController::ModeController(Canvas* canvas, const SignFonts& fonts,
                                RandomAnimator* vibeAnimator, Mailbox* mailbox)
-    : clockAnimation(canvas, font),
-      meetingAnimation(canvas, font),
+    : clockAnimation(canvas, fonts),
+      meetingAnimation(canvas, fonts),
       darkAnimation(canvas),
       animator(canvas),
       canvas(canvas),
@@ -24,7 +24,10 @@ ModeController::ModeController(Canvas* canvas, Font* font,
 void ModeController::handleMessage(const SignMessage& msg) {
     switch (msg.type) {
         case MessageType::SetTime:
-            sign::SignClock::set(msg.localEpochSeconds);
+            sign::SignClock::set(msg.localEpochSeconds,
+                                 msg.timeFrom == TimeFrom::Ntp      ? "NTP"
+                                 : msg.timeFrom == TimeFrom::Serial ? "the console"
+                                                                    : "the laptop");
             // Redraw now, not up to a second from now.
             if (mode == SignMode::Clock) {
                 clockAnimation.init();
@@ -154,6 +157,12 @@ const char* ModeController::modeName(SignMode m) {
             return "snake";
         case SignMode::Tetris:
             return "tetris";
+        case SignMode::Dali:
+            return "dali";
+        case SignMode::Sand:
+            return "sand";
+        case SignMode::Hourglass:
+            return "hourglass";
     }
     return "?";
 }

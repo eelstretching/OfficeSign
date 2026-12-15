@@ -10,6 +10,9 @@
 #include "SignClock.h"
 #include "SignHealth.h"
 #include "SignLog.h"
+#if SIGN_WIFI
+#include "SignWifi.h"
+#endif
 #include "pico/aon_timer.h"
 #include "pico/stdlib.h"
 #include "sign_version.h"
@@ -46,12 +49,13 @@ static void logLine(const char* line, void* ctx) {
     static_cast<SignConsole*>(ctx)->say("%s\n", line);
 }
 
-void SignConsole::executeForBluetooth(const char* text) {
+void SignConsole::executeRemote(const char* text, uint8_t from) {
     static char reply[Mailbox::kReplyMax];
     char copy[kCommandMaxLen + 1];
     strncpy(copy, text, kCommandMaxLen);
     copy[kCommandMaxLen] = 0;
-    printf("(bluetooth) %s\n", copy);
+    printf("(%s) %s\n", from == Mailbox::Tcp ? "wifi" : "bluetooth", copy);
+    replyTo = from;
     capture = reply;
     captureLen = 0;
     execute(copy);
@@ -62,7 +66,7 @@ void SignConsole::executeForBluetooth(const char* text) {
         static const char kCut[] = "\n(cut: see the rest on the serial port)\n";
         memcpy(reply + captureLen - (sizeof kCut - 1), kCut, sizeof kCut - 1);
     }
-    mailbox->postReply(reply, captureLen);
+    mailbox->postReply((Mailbox::ReplyTo)from, reply, captureLen);
 }
 
 void SignConsole::poll() {
@@ -97,7 +101,9 @@ void SignConsole::help() {
         "  c [0]             clock (c 0: without the weather)\n"
         "  v                 vibe mode\n"
         "  d                 go dark\n"
-        "  g <d|s|t>         screensaver: drips, snake (plays itself), sideways tetris\n"
+        "  g <d|s|t|m|p|h>   screensaver: drips, snake (plays itself), sideways tetris,\n"
+        "                    melting (Dali) clock, sand clock (HH:MM:SS, fast),\n"
+        "                    hourglass (HH:MM, slow pour once a minute)\n"
         "  m <min> <name>    meeting mode, serious (f <min> <name>: fun)\n"
         "  w <s|c|p|r|n> <now> <high> <low>\n"
         "                    weather: sunny/cloudy/partly/rain/snow, degrees F\n"
@@ -119,6 +125,13 @@ void SignConsole::printStatus() {
         say("Bluetooth: no laptop (for %llu s)\n",
                (unsigned long long)(mailbox->microsSinceDisconnected() / 1000000));
     }
+#if SIGN_WIFI
+    char wifi[160];
+    SignWifi::status(wifi, sizeof wifi);
+    say("WiFi: %s\n", wifi);
+#else
+    say("WiFi: not built in (no firmware/wifi_secrets.cmake)\n");
+#endif
     if (mailbox->droppedCount() > 0) {
         say("Messages dropped (queue full): %lu\n", (unsigned long)mailbox->droppedCount());
     }
@@ -220,8 +233,18 @@ void SignConsole::execute(char* text) {
                 case 't':
                     m = SignMode::Tetris;
                     break;
+                case 'm':
+                    m = SignMode::Dali;
+                    break;
+                case 'p':
+                    m = SignMode::Sand;
+                    break;
+                case 'h':
+                    m = SignMode::Hourglass;
+                    break;
                 default:
-                    say("Usage: g <d|s|t> (drips, snake, tetris)\n");
+                    say("Usage: g <d|s|t|m|p|h> (drips, snake, tetris, melting clock, sand clock,\n"
+                        "       hourglass)\n");
                     return;
             }
             controller->setMode(m);
@@ -281,17 +304,20 @@ void SignConsole::execute(char* text) {
             // library's zone, which is UTC here (nothing sets TZ).
             msg.type = MessageType::SetTime;
             msg.localEpochSeconds = (int64_t)mktime(&tm);
+            msg.timeFrom = TimeFrom::Serial;
             break;
         }
 
         case 'r':
             say("Rebooting; back in a few seconds in the same mode\n");
             if (capture != nullptr) {
-                // Over Bluetooth: let core 1 send that before we go.
-                mailbox->postReply(capture, captureLen);
+                // Remote: let core 1 send that before we go.
+                mailbox->postReply((Mailbox::ReplyTo)replyTo, capture, captureLen);
                 sleep_ms(300);
             }
-            Health::reboot(capture != nullptr ? "r over Bluetooth" : "r on the serial port");
+            Health::reboot(capture == nullptr        ? "r on the serial port"
+                           : replyTo == Mailbox::Tcp ? "r over WiFi"
+                                                     : "r over Bluetooth");
 
         default:
             say("Unknown command '%c' (? for help)\n", cmd);

@@ -26,9 +26,10 @@ class SignConsole {
     /// @brief Runs one command line.
     void execute(char* line);
 
-    /// @brief Runs a command line that came over Bluetooth, and hands its
-    /// output (everything it printed) back for core 1 to send to the laptop.
-    void executeForBluetooth(const char* text);
+    /// @brief Runs a command line that came over Bluetooth or WiFi (`from`, a
+    /// Mailbox::ReplyTo), and hands its output (everything it printed) back
+    /// for core 1 to send to whoever sent it.
+    void executeRemote(const char* text, uint8_t from);
 
     /// @brief Prints, to the serial port and, while running a Bluetooth
     /// command, into its reply.
@@ -45,6 +46,7 @@ class SignConsole {
     int len = 0;
     char* capture = nullptr;  // The Bluetooth reply being built, if any.
     size_t captureLen = 0;
+    uint8_t replyTo = 0;
 
     void help();
 };

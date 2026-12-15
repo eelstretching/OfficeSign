@@ -106,13 +106,30 @@ OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists th
 | `b [n]` | Brightness 1-255; no `n` shows it. Boots at 4 (the sign faces a desk). |
 | `c [0]` | Clock (`c 0`: without the weather). |
 | `v` / `d` | Vibe mode / go dark. |
-| `g <d\|s\|t>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself). They're in Vibe's mix too. |
+| `g <d\|s\|t\|m\|p\|h>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself), melting Dali clock (the time, digits melting into the next, colour drifting slowly), sand clock (HH:MM:SS; old digits drain out the bottom, new ones pour in from the top), hourglass (the same as HH:MM, a slow 4 s pour once a minute; every second the colon's bottom dot drops out and the top one falls into its place). They're in Vibe's mix too. |
 | `m <min> <name>` | Meeting mode, serious; `f <min> <name>` for fun. |
 | `w <s\|c\|p\|r\|n> <now> <high> <low>` | Weather: sunny, cloudy, partly cloudy, rain, snow (degrees F). |
-| `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board. |
+| `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board, as UTC like every board in the project; the sign converts with US Eastern time and daylight saving (`SIGN_UTC_OFFSET_MINUTES`, `SIGN_US_DST`). |
 | `r` | Reboot. It comes back in the same mode and brightness. |
 
 The same commands work from the laptop over Bluetooth (see below).
+
+### WiFi (when it can)
+
+The sign can't count on WiFi at the office, so it's a bonus. List up to three networks in
+`firmware/wifi_secrets.cmake` (gitignored; copy `firmware/wifi_secrets.cmake.example`), e.g. home and a
+phone hotspot, and rebuild. The sign tries them in order, and if none is there it tries again later
+(every 30 s, backing off to 5 minutes), so a hotspot switched on later gets picked up. When it's on:
+
+- NTP sets the clock (and the DS3231) when it joins and every 4 hours.
+- The console takes commands over TCP port 4244: `python -m officesign.cmd --host officesign.local
+  status` (or `nc officesign.local 4244`). Each reply ends with the prompt `officesign> `.
+- It answers to `officesign.local`.
+
+`S` shows the WiFi state. Bluetooth, USB serial and everything else work the same without it. The
+radio only does 2.4 GHz: on an iPhone hotspot turn on Settings > Personal Hotspot > Maximize
+Compatibility. Without `wifi_secrets.cmake` the build has no WiFi at all (the credentials are baked
+in, so build it on your Mac; no WiFi UF2s go in the shared builds folder).
 
 ### Screensavers
 

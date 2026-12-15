@@ -10,6 +10,9 @@
 #include "pico/stdlib.h"
 #include "SignHealth.h"
 #include "SignLog.h"
+#if SIGN_WIFI
+#include "SignWifi.h"
+#endif
 
 BluetoothServer* BluetoothServer::instance = nullptr;
 
@@ -140,6 +143,10 @@ void BluetoothServer::run() {
 
     hci_power_control(HCI_POWER_ON);
     sign::signLog("Bluetooth: radio up, starting BTStack");
+#if SIGN_WIFI
+    // WiFi shares the radio and this run loop; it never blocks it.
+    sign::SignWifi::start(mailbox);
+#endif
 
     btstack_run_loop_execute();  // never returns
 }
@@ -162,7 +169,7 @@ void BluetoothServer::beatTrampoline(btstack_timer_source_t*) { instance->onBeat
 
 void BluetoothServer::onReplyPoll() {
     if (replyLen < 0) {
-        replyLen = mailbox->takeReply(replyBuf);
+        replyLen = mailbox->takeReply(Mailbox::Bluetooth, replyBuf);
         if (replyLen >= 0) {
             if (connHandle == HCI_CON_HANDLE_INVALID || !commandNotify) {
                 // Nobody to send it to (or they didn't ask for replies).
@@ -318,6 +325,7 @@ int BluetoothServer::onAttWrite(hci_con_handle_t connHandle, uint16_t attHandle,
         }
         SignMessage cmd;
         cmd.type = MessageType::Command;
+        cmd.commandFrom = Mailbox::Bluetooth;
         memcpy(cmd.commandText, buffer, bufferSize);
         cmd.commandText[bufferSize] = 0;
         mailbox->publish(cmd);

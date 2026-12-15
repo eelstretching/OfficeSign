@@ -50,6 +50,13 @@ console (`SignConsole`, `?` for help) is also reachable over BLE through a secon
 characteristic whose output comes back as notifications ending in 0x04 (`laptop_app/officesign/cmd.py`).
 Our files build with `-Wall -Wextra` and must stay warning-free.
 
+WiFi (`SignWifi`, only built when `firmware/wifi_secrets.cmake` names networks; credentials are baked
+in, so never commit them or share WiFi UF2s) is expected to be sporadic. It runs on core 1 from BTStack
+timers in the same async context as BTStack (`pico_cyw43_arch_lwip_threadsafe_background`), never
+blocking: a join state machine over up to three networks, NTP, a TCP console on 4244, mDNS
+`officesign.local`. Check that both the WiFi and no-WiFi builds compile warning-free (e.g.
+`-DSIGN_WIFI_SSID_1=x -DSIGN_WIFI_PASSWORD_1=y` in a separate build dir).
+
 Two hardware gotchas:
 
 - **PIO contention at startup**: the cyw43 (WiFi/BT) driver hard-claims a specific PIO1 state machine,

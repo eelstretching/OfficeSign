@@ -14,6 +14,68 @@
 namespace sign {
 
 static bool timeSet = false;
+
+/// @brief Days since 1970-01-01 for a civil date (Howard Hinnant's
+/// days_from_civil), so we needn't rely on timegm().
+static int64_t daysFromCivil(int y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int64_t)doe - 719468;
+}
+
+// The sign's time zone. The sign shows local time (and the laptop sends local
+// time); the DS3231 keeps UTC, like every other board in the project (rtc_set,
+// the MegaTree props). Fixed at US Eastern with US daylight saving; change
+// these for somewhere else.
+#ifndef SIGN_UTC_OFFSET_MINUTES
+#define SIGN_UTC_OFFSET_MINUTES (-300)
+#endif
+#ifndef SIGN_US_DST
+#define SIGN_US_DST 1
+#endif
+
+/// @brief The day of the month of the nth Sunday (n from 1) of a month.
+static int nthSunday(int year, unsigned month, int nth) {
+    int dow = (int)((daysFromCivil(year, month, 1) + 4) % 7);  // 0 = Sunday
+    return 1 + (7 - dow) % 7 + 7 * (nth - 1);
+}
+
+/// @brief Whether US daylight saving is on at this UTC time: from 2 am
+/// standard time on the second Sunday in March to 2 am daylight time on the
+/// first Sunday in November.
+static bool isDst(int64_t utc) {
+#if SIGN_US_DST
+    time_t t = (time_t)utc;
+    struct tm tm = {};
+    gmtime_r(&t, &tm);
+    int year = tm.tm_year + 1900;
+    int64_t std = (int64_t)SIGN_UTC_OFFSET_MINUTES * 60;
+    int64_t start = daysFromCivil(year, 3, (unsigned)nthSunday(year, 3, 2)) * 86400 +
+                    2 * 3600 - std;
+    int64_t end = daysFromCivil(year, 11, (unsigned)nthSunday(year, 11, 1)) * 86400 +
+                  2 * 3600 - (std + 3600);
+    return utc >= start && utc < end;
+#else
+    (void)utc;
+    return false;
+#endif
+}
+
+/// @brief Local time (seconds since 1970, as if UTC) for a UTC time.
+int64_t SignClock::utcToLocal(int64_t utc) {
+    return utc + (int64_t)SIGN_UTC_OFFSET_MINUTES * 60 + (isDst(utc) ? 3600 : 0);
+}
+
+/// @brief UTC for a local time. (In the hour that repeats when daylight
+/// saving ends, it picks the second one; nobody will notice.)
+[[maybe_unused]] static int64_t localToUtc(int64_t local) {
+    int64_t u = local - (int64_t)SIGN_UTC_OFFSET_MINUTES * 60;
+    return isDst(u - 3600) ? u - 3600 : u;
+}
+
 static char statusText[96] = "not started";
 
 static void setAon(int64_t localEpochSeconds) {
@@ -39,16 +101,6 @@ static constexpr uint8_t kOscStopped = 0x80;  // OSF: it lost power.
 
 static bool rtcOk = false;
 
-/// @brief Days since 1970-01-01 for a civil date (Howard Hinnant's
-/// days_from_civil), so we needn't rely on timegm().
-static int64_t daysFromCivil(int y, unsigned m, unsigned d) {
-    y -= m <= 2;
-    const int64_t era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = (unsigned)(y - era * 400);
-    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return era * 146097 + (int64_t)doe - 719468;
-}
 
 static uint8_t bcd(uint8_t v) { return (uint8_t)(((v / 10) << 4) | (v % 10)); }
 static uint8_t unbcd(uint8_t v) { return (uint8_t)((v >> 4) * 10 + (v & 0x0f)); }
@@ -103,7 +155,7 @@ static bool writeRegs(const uint8_t* buf, size_t n) {
     return i2c_write_timeout_us(RTC_I2C, kAddr, buf, n, false, kTimeoutUs) == (int)n;
 }
 
-/// @brief Reads the DS3231's time, as local seconds since 1970.
+/// @brief Reads the DS3231's time (UTC), as seconds since 1970.
 static bool rtcRead(int64_t& seconds) {
     uint8_t r[7];
     if (!readRegs(0x00, r, sizeof r)) {
@@ -180,9 +232,10 @@ void SignClock::start() {
             } else if (!rtcRead(seconds)) {
                 snprintf(statusText, sizeof statusText, "DS3231 read failed");
             } else {
-                setAon(seconds);
+                setAon(SignClock::utcToLocal(seconds));
                 timeSet = true;
-                snprintf(statusText, sizeof statusText, "from the DS3231 at boot");
+                snprintf(statusText, sizeof statusText, "from the DS3231 (UTC) at boot, shown as %s",
+                         isDst(seconds) ? "EDT" : "EST");
             }
         }
     }
@@ -192,15 +245,15 @@ void SignClock::start() {
     }
 }
 
-void SignClock::set(int64_t localEpochSeconds) {
+void SignClock::set(int64_t localEpochSeconds, const char* from) {
     setAon(localEpochSeconds);
     timeSet = true;
     if (!rtcOk) {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial (no DS3231 to keep it)");
-    } else if (rtcWrite(localEpochSeconds)) {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial, saved in the DS3231");
+        snprintf(statusText, sizeof statusText, "set by %s (no DS3231 to keep it)", from);
+    } else if (rtcWrite(localToUtc(localEpochSeconds))) {
+        snprintf(statusText, sizeof statusText, "set by %s, saved in the DS3231 as UTC", from);
     } else {
-        snprintf(statusText, sizeof statusText, "set over BLE/serial; DS3231 write FAILED");
+        snprintf(statusText, sizeof statusText, "set by %s; DS3231 write FAILED", from);
         signLog("Clock: couldn't write the DS3231");
     }
 }
@@ -212,10 +265,10 @@ void SignClock::start() {
     snprintf(statusText, sizeof statusText, "not set yet (no RTC on this board)");
 }
 
-void SignClock::set(int64_t localEpochSeconds) {
+void SignClock::set(int64_t localEpochSeconds, const char* from) {
     setAon(localEpochSeconds);
     timeSet = true;
-    snprintf(statusText, sizeof statusText, "set over BLE/serial (no RTC on this board)");
+    snprintf(statusText, sizeof statusText, "set by %s (no RTC on this board)", from);
 }
 
 #endif
