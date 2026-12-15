@@ -53,6 +53,7 @@ SandClock::SandClock(Canvas* canvas, const DaliFace* face, bool slow)
         }
         colonDrop = topBottom - lo;  // Top dot's foot down to the bottom dot's foot.
         colonTopFoot = topBottom;
+        colonBottomFoot = lo;
     }
     bottom = ((int)canvas->getHeight() - face->height()) / 2;
 }
@@ -139,15 +140,16 @@ void SandClock::drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& col
     }
 }
 
-// Every second: the bottom dot drops out of the sign, then the top dot falls
-// into its place, then a new top dot piles in from above, grain by grain. A
+// Every second: the bottom dot drains out of the sign grain by grain, the top
+// dot falls into its place, and a new top dot piles in from above, grain by
+// grain. A
 // falling dot leaves a faint, sparse trail of grains behind it, longer the
 // faster it goes.
 void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
     const int height = (int)canvas->getHeight();
     const int width = (int)canvas->getWidth();
     int64_t t = (int64_t)(nowUs - secondStartUs);
-    int topDot = fallen(t - 100000);
+    int topDot = fallen(t - 150000);
     if (topDot > colonDrop) topDot = colonDrop;
     uint32_t second = (uint32_t)(secondStartUs / 1000000);
 
@@ -168,20 +170,23 @@ void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
             int px = x + g.x;
             int ys[2], lens[2];
             int n = 0;
+            // Grain-by-grain timing: a row at a time, 60 ms apart, each grain
+            // a little early or late (different every second).
+            uint32_t h = (uint32_t)(i * 2654435761u) ^ (second * 40503u);
+            int64_t jitter = (int64_t)((h >> 9) % 30) * 1000;
             if (g.y < colonSplit) {
-                // The bottom dot, dropping out.
-                ys[n] = bottom + g.y - fallen(t);
-                lens[n++] = trail(t, false);
+                // The bottom dot drains out grain by grain, its foot first.
+                int64_t release = (g.y - colonBottomFoot) * 60000 + jitter;
+                ys[n] = bottom + g.y - fallen(t - release);
+                lens[n++] = trail(t - release, false);
             } else {
                 // The top dot, moving down.
                 ys[n] = bottom + g.y - topDot;
-                lens[n++] = trail(t - 100000, topDot >= colonDrop);
+                lens[n++] = trail(t - 150000, topDot >= colonDrop);
                 // Its replacement piles in grain by grain from above the
-                // sign: a row at a time from its foot up, 60 ms apart, each
-                // grain a little early or late, all falling together.
+                // sign, its foot first.
                 int row = g.y - colonTopFoot;
-                uint32_t h = (uint32_t)(i * 2654435761u) ^ (second * 40503u);
-                int64_t release = 200000 + row * 60000 + (int64_t)((h >> 9) % 30) * 1000;
+                int64_t release = 250000 + row * 60000 + jitter;
                 int target = bottom + g.y;
                 int y = height + row - fallen(t - release);
                 ys[n] = y < target ? target : y;

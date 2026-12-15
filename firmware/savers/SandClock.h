@@ -59,7 +59,8 @@ class SandClock : public Animation {
     int nColon = 0;
     int colonSplit = 0;          // below this row: the bottom dot,
     int colonDrop = 0;           // how far the top dot falls to replace it,
-    int colonTopFoot = 0;        // and the top dot's lowest row.
+    int colonTopFoot = 0;        // the top dot's lowest row,
+    int colonBottomFoot = 0;     // and the bottom dot's.
     int maxGrains = 0;
     int left = 0, bottom = 0;
 
