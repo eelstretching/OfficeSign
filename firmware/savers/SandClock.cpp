@@ -54,6 +54,10 @@ SandClock::SandClock(Canvas* canvas, const DaliFace* face, bool slow)
         colonDrop = topBottom - lo;  // Top dot's foot down to the bottom dot's foot.
         colonTopFoot = topBottom;
         colonBottomFoot = lo;
+        // Lift the colon up to 4 rows (as far as the top dot allows), so the
+        // bottom dot has room to drain and the grains are easier to see.
+        int room = (int)canvas->getHeight() - 1 - (bottom + hi);
+        colonLift = room < 4 ? room : 4;
     }
     bottom = ((int)canvas->getHeight() - face->height()) / 2;
 }
@@ -148,6 +152,7 @@ void SandClock::drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& col
 void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
     const int height = (int)canvas->getHeight();
     const int width = (int)canvas->getWidth();
+    const int base = bottom + colonLift;  // Raised, so there's more room to fall.
     int64_t t = (int64_t)(nowUs - secondStartUs);
     int topDot = fallen(t - 150000);
     if (topDot > colonDrop) topDot = colonDrop;
@@ -177,17 +182,17 @@ void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
             if (g.y < colonSplit) {
                 // The bottom dot drains out grain by grain, its foot first.
                 int64_t release = (g.y - colonBottomFoot) * 60000 + jitter;
-                ys[n] = bottom + g.y - fallen(t - release);
+                ys[n] = base + g.y - fallen(t - release);
                 lens[n++] = trail(t - release, false);
             } else {
                 // The top dot, moving down.
-                ys[n] = bottom + g.y - topDot;
+                ys[n] = base + g.y - topDot;
                 lens[n++] = trail(t - 150000, topDot >= colonDrop);
                 // Its replacement piles in grain by grain from above the
                 // sign, its foot first.
                 int row = g.y - colonTopFoot;
                 int64_t release = 250000 + row * 60000 + jitter;
-                int target = bottom + g.y;
+                int target = base + g.y;
                 int y = height + row - fallen(t - release);
                 ys[n] = y < target ? target : y;
                 lens[n++] = trail(t - release, y <= target);

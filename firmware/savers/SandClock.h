@@ -61,6 +61,7 @@ class SandClock : public Animation {
     int colonDrop = 0;           // how far the top dot falls to replace it,
     int colonTopFoot = 0;        // the top dot's lowest row,
     int colonBottomFoot = 0;     // and the bottom dot's.
+    int colonLift = 0;           // Rows the colon is raised above the digits' line.
     int maxGrains = 0;
     int left = 0, bottom = 0;
 

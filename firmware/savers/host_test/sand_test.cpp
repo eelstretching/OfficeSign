@@ -54,6 +54,12 @@ int main(int argc, char** argv) {
             still.show(buf, 0);
             ref.clear();
             still.draw(&ref, face, slow ? 24 : 0, 2, RGB(255, 170, 40), 0);
+            if (slow) {
+                // The hourglass lifts its colon: compare the digits only.
+                for (int y = 0; y < 32; y++) {
+                    for (int x = 24 + 32; x < 24 + 48; x++) c.px[y][x] = ref.px[y][x] = RGB();
+                }
+            }
             bad += memcmp(c.px, ref.px, sizeof c.px) != 0;
             checked++;
         }
