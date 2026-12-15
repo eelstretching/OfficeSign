@@ -159,6 +159,8 @@ const char* ModeController::modeName(SignMode m) {
             return "tetris";
         case SignMode::Dali:
             return "dali";
+        case SignMode::Sand:
+            return "sand";
     }
     return "?";
 }

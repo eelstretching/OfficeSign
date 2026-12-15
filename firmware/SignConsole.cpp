@@ -101,8 +101,8 @@ void SignConsole::help() {
         "  c [0]             clock (c 0: without the weather)\n"
         "  v                 vibe mode\n"
         "  d                 go dark\n"
-        "  g <d|s|t|m>       screensaver: drips, snake (plays itself), sideways tetris,\n"
-        "                    melting (Dali) clock\n"
+        "  g <d|s|t|m|p>     screensaver: drips, snake (plays itself), sideways tetris,\n"
+        "                    melting (Dali) clock, sand (pouring) clock\n"
         "  m <min> <name>    meeting mode, serious (f <min> <name>: fun)\n"
         "  w <s|c|p|r|n> <now> <high> <low>\n"
         "                    weather: sunny/cloudy/partly/rain/snow, degrees F\n"
@@ -235,8 +235,11 @@ void SignConsole::execute(char* text) {
                 case 'm':
                     m = SignMode::Dali;
                     break;
+                case 'p':
+                    m = SignMode::Sand;
+                    break;
                 default:
-                    say("Usage: g <d|s|t|m> (drips, snake, tetris, melting clock)\n");
+                    say("Usage: g <d|s|t|m|p> (drips, snake, tetris, melting clock, sand clock)\n");
                     return;
             }
             controller->setMode(m);

@@ -21,6 +21,7 @@
 #include "SignLog.h"
 #include "savers/DaliClock.h"
 #include "savers/Drips.h"
+#include "savers/SandClock.h"
 #include "savers/SideTetris.h"
 #include "savers/Snake.h"
 #include "pico/aon_timer.h"
@@ -164,10 +165,12 @@ int main() {
     sign::Snake* snake = new sign::Snake(&canvas);
     sign::SideTetris* tetris = new sign::SideTetris(&canvas);
     sign::DaliClock* dali = new sign::DaliClock(&canvas, fonts.daliHuge);
+    sign::SandClock* sand = new sign::SandClock(&canvas, fonts.daliHuge);
     vibeAnimator.addTimed(drips, 30000);
     vibeAnimator.addTimed(snake, 60000);
     vibeAnimator.addTimed(tetris, 60000);
     vibeAnimator.addTimed(dali, 30000);
+    vibeAnimator.addTimed(sand, 30000);
 
     // ModeController boots into SignMode::Dark itself (see ModeController.h)
     // and clears the canvas as part of construction, so the sign starts dark
@@ -177,6 +180,7 @@ int main() {
     controller.addSaver(SignMode::Snake, snake);
     controller.addSaver(SignMode::Tetris, tetris);
     controller.addSaver(SignMode::Dali, dali);
+    controller.addSaver(SignMode::Sand, sand);
     // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
     // showing; after a power cut, start dark as always.
     controller.restoreState();

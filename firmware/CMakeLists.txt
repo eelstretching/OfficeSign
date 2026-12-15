@@ -23,6 +23,7 @@ add_executable(OfficeSign
     savers/Snake.cpp
     savers/SideTetris.cpp
     savers/DaliClock.cpp
+    savers/SandClock.cpp
     WireFormat.cpp
     SignMessage.cpp
     Mailbox.cpp
