@@ -5,7 +5,7 @@
 // top, pixel by pixel, each grain falling under gravity and stacking up from
 // the foot of the digit, in the same digits as the Dali clock (DaliFace).
 // Fast: HH:MM:SS across the whole sign, each change over in 0.85 s. Slow (an
-// hourglass): HH:MM, a leisurely 4 s pour once a minute, and every second
+// hourglass): HH:MM, a leisurely 4 s pour in layers once a minute, and every second
 // the colon's bottom dot drops out, the top dot falls into its place and a
 // new top dot falls in from above.
 
@@ -46,6 +46,7 @@ class SandClock : public Animation {
     struct Timing {
         uint64_t gravity;  // Pixels per second squared.
         int drainSpreadMs, drainTiltMs, pourStartMs, pourRowsMs, pourJitterMs, doneMs;
+        int pourBands;  // 0: row by row; else the digit pours in this many layers.
     };
     const DaliFace* face;
     const bool slow;
@@ -57,7 +58,8 @@ class SandClock : public Animation {
     Grain* colon = nullptr;      // The colon's grains (hourglass only),
     int nColon = 0;
     int colonSplit = 0;          // below this row: the bottom dot,
-    int colonDrop = 0;           // and how far the top dot falls to replace it.
+    int colonDrop = 0;           // how far the top dot falls to replace it,
+    int colonTopFoot = 0;        // and the top dot's lowest row.
     int maxGrains = 0;
     int left = 0, bottom = 0;
 

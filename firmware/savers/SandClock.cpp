@@ -21,13 +21,13 @@ int SandClock::fallen(int64_t us) const {
 // Fast: a grain falls the sign's 32 rows in 0.2 s and a change is over in
 // about 0.85 s, before the next second. Slow: grains fall at a quarter of
 // that acceleration (32 rows in 0.4 s), let go over 1.5 s, and the new digit
-// pours in over the next 2 s or so.
+// pours in over the next 2 s or so in five layers, 0.45 s apart.
 SandClock::SandClock(Canvas* canvas, const DaliFace* face, bool slow)
     : Animation(canvas, nullptr),
       face(face),
       slow(slow),
-      timing(slow ? Timing{400, 1500, 500, 1200, 1800, 400, 4300}
-                  : Timing{1600, 200, 100, 250, 300, 100, 900}),
+      timing(slow ? Timing{400, 1500, 500, 1200, 1800, 80, 4300, 5}
+                  : Timing{1600, 200, 100, 250, 300, 100, 900, 0}),
       numCells(slow ? 5 : 8) {
     setName(slow ? "Hourglass" : "Sand");
     maxGrains = face->advance() * face->height();
@@ -52,6 +52,7 @@ SandClock::SandClock(Canvas* canvas, const DaliFace* face, bool slow)
             if (colon[i].y >= colonSplit && colon[i].y < topBottom) topBottom = colon[i].y;
         }
         colonDrop = topBottom - lo;  // Top dot's foot down to the bottom dot's foot.
+        colonTopFoot = topBottom;
     }
     bottom = ((int)canvas->getHeight() - face->height()) / 2;
 }
@@ -90,8 +91,17 @@ void SandClock::change(Cell& cell, char c, uint64_t nowUs) {
     }
     cell.nIn = grainsOf(c, cell.in);
     for (int i = 0; i < cell.nIn; i++) {
-        cell.in[i].startMs = (uint16_t)(timing.pourStartMs + cell.in[i].y * timing.pourRowsMs / rows +
-                                        randBelow(timing.pourJitterMs));
+        int delayMs;
+        if (timing.pourBands > 1) {
+            // Layers from the foot up: a layer's grains fall together, and
+            // there's a beat between layers so you can see the digit build.
+            int band = cell.in[i].y * timing.pourBands / rows;
+            delayMs = band * timing.pourRowsMs / (timing.pourBands - 1);
+        } else {
+            delayMs = cell.in[i].y * timing.pourRowsMs / rows;
+        }
+        cell.in[i].startMs =
+            (uint16_t)(timing.pourStartMs + delayMs + randBelow(timing.pourJitterMs));
     }
     cell.shown = c;
     cell.changeUs = nowUs;
@@ -130,7 +140,7 @@ void SandClock::drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& col
 }
 
 // Every second: the bottom dot drops out of the sign, then the top dot falls
-// into its place, then a new top dot falls in from above, 0.1 s apart. A
+// into its place, then a new top dot piles in from above, grain by grain. A
 // falling dot leaves a faint, sparse trail of grains behind it, longer the
 // faster it goes.
 void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
@@ -166,11 +176,16 @@ void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
                 // The top dot, moving down.
                 ys[n] = bottom + g.y - topDot;
                 lens[n++] = trail(t - 100000, topDot >= colonDrop);
-                // Its replacement, falling from above the sign to the top spot.
+                // Its replacement piles in grain by grain from above the
+                // sign: a row at a time from its foot up, 60 ms apart, each
+                // grain a little early or late, all falling together.
+                int row = g.y - colonTopFoot;
+                uint32_t h = (uint32_t)(i * 2654435761u) ^ (second * 40503u);
+                int64_t release = 200000 + row * 60000 + (int64_t)((h >> 9) % 30) * 1000;
                 int target = bottom + g.y;
-                int y = height + (g.y - colonSplit) - fallen(t - 200000);
+                int y = height + row - fallen(t - release);
                 ys[n] = y < target ? target : y;
-                lens[n++] = trail(t - 200000, y <= target);
+                lens[n++] = trail(t - release, y <= target);
             }
             for (int k = 0; k < n; k++) {
                 if (pass == 1) {
