@@ -130,30 +130,64 @@ void SandClock::drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& col
 }
 
 // Every second: the bottom dot drops out of the sign, then the top dot falls
-// into its place, then a new top dot falls in from above, 0.1 s apart.
+// into its place, then a new top dot falls in from above, 0.1 s apart. A
+// falling dot leaves a faint, sparse trail of grains behind it, longer the
+// faster it goes.
 void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
     const int height = (int)canvas->getHeight();
     const int width = (int)canvas->getWidth();
     int64_t t = (int64_t)(nowUs - secondStartUs);
     int topDot = fallen(t - 100000);
     if (topDot > colonDrop) topDot = colonDrop;
-    for (int i = 0; i < nColon; i++) {
-        const Grain& g = colon[i];
-        int px = x + g.x;
-        if (px < 0 || px >= width) continue;
-        int ys[2];
-        int n = 0;
-        if (g.y < colonSplit) {
-            ys[n++] = bottom + g.y - fallen(t);  // The bottom dot, dropping out.
-        } else {
-            ys[n++] = bottom + g.y - topDot;  // The top dot, moving down.
-            // Its replacement, falling from above the sign to the top spot.
-            int target = bottom + g.y;
-            int y = height + (g.y - colonSplit) - fallen(t - 200000);
-            ys[n++] = y < target ? target : y;
-        }
-        for (int k = 0; k < n; k++) {
-            if (ys[k] >= 0 && ys[k] < height) canvas->set(px, ys[k], color);
+    uint32_t second = (uint32_t)(secondStartUs / 1000000);
+
+    // Trail length for a dot falling for `us`: a pixel per 25 px/s, up to 5.
+    auto trail = [&](int64_t us, bool landed) {
+        if (us <= 0 || landed) return 0;
+        int len = (int)(timing.gravity * (uint64_t)us / 1000000 / 25);
+        return len > 5 ? 5 : len;
+    };
+    auto plot = [&](int px, int py, const RGB& c) {
+        if (px >= 0 && px < width && py >= 0 && py < height) canvas->set(px, py, c);
+    };
+
+    // Two passes: trails first, so the dots draw over them.
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < nColon; i++) {
+            const Grain& g = colon[i];
+            int px = x + g.x;
+            int ys[2], lens[2];
+            int n = 0;
+            if (g.y < colonSplit) {
+                // The bottom dot, dropping out.
+                ys[n] = bottom + g.y - fallen(t);
+                lens[n++] = trail(t, false);
+            } else {
+                // The top dot, moving down.
+                ys[n] = bottom + g.y - topDot;
+                lens[n++] = trail(t - 100000, topDot >= colonDrop);
+                // Its replacement, falling from above the sign to the top spot.
+                int target = bottom + g.y;
+                int y = height + (g.y - colonSplit) - fallen(t - 200000);
+                ys[n] = y < target ? target : y;
+                lens[n++] = trail(t - 200000, y <= target);
+            }
+            for (int k = 0; k < n; k++) {
+                if (pass == 1) {
+                    plot(px, ys[k], color);
+                    continue;
+                }
+                for (int d = 1; d <= lens[k]; d++) {
+                    // Sparse: about one grain in two, different every second.
+                    uint32_t hash = (uint32_t)(px * 73856093) ^ (uint32_t)(d * 19349663) ^
+                                    (second * 83492791u) ^ (uint32_t)(k * 2654435761u);
+                    if ((hash >> 7) % 2 != 0) continue;
+                    RGB dim = color;
+                    static const uint8_t kFade[5] = {140, 90, 55, 35, 20};
+                    dim.nscale8(kFade[d - 1]);
+                    plot(px, ys[k] + d, dim);
+                }
+            }
         }
     }
 }

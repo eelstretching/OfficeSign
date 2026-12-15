@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
                 for (int y = 31; y >= 0; y--) {
                     for (int x = 0; x < 128; x++) {
                         RGB p = c.px[y][x];
-                        putchar(p.r | p.g | p.b ? '#' : '.');
+                        putchar(!(p.r | p.g | p.b) ? '.' : p.r > 200 ? '#' : '+');
                     }
                     putchar('\n');
                 }
