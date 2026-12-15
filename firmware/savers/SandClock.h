@@ -3,8 +3,10 @@
 // Sand clock: when a digit changes, the old one drains out of the bottom of
 // the sign a pixel at a time, at random, and the new one pours in from the
 // top, pixel by pixel, each grain falling under gravity and stacking up from
-// the foot of the digit. HH:MM:SS across the whole sign, in the same digits
-// as the Dali clock (DaliFace).
+// the foot of the digit, in the same digits as the Dali clock (DaliFace).
+// Fast: HH:MM:SS across the whole sign, each change over in 0.85 s. Slow (an
+// hourglass): HH:MM, a leisurely 4 s pour once a minute, the colon blinking
+// every second.
 
 #include <stdint.h>
 
@@ -15,7 +17,7 @@ namespace sign {
 
 class SandClock : public Animation {
    public:
-    SandClock(Canvas* canvas, const DaliFace* face);
+    SandClock(Canvas* canvas, const DaliFace* face, bool slow = false);
     ~SandClock() override;
     SandClock(const SandClock&) = delete;
     SandClock& operator=(const SandClock&) = delete;
@@ -24,7 +26,7 @@ class SandClock : public Animation {
     void init() override;
     bool step() override;
 
-    static constexpr int kCells = 8;  // "HH:MM:SS"
+    static constexpr int kCells = 8;  // "HH:MM:SS" (slow: "HH:MM", 5)
 
    private:
     struct Grain {
@@ -40,14 +42,24 @@ class SandClock : public Animation {
         Grain* in = nullptr;   // The new digit's grains, pouring in.
     };
 
+    struct Timing {
+        uint64_t gravity;  // Pixels per second squared.
+        int drainSpreadMs, drainTiltMs, pourStartMs, pourRowsMs, pourJitterMs, doneMs;
+    };
     const DaliFace* face;
+    const bool slow;
+    const Timing timing;
+    const int numCells;
     Cell cells[kCells];
+    char lastTime[16] = {};
+    uint64_t secondStartUs = 0;  // When the clock last ticked (for the colon).
     int maxGrains = 0;
     int left = 0, bottom = 0;
 
     int grainsOf(char c, Grain* g) const;
     void change(Cell& cell, char c, uint64_t nowUs);
     void drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& color);
+    int fallen(int64_t us) const;
 };
 
 }  // namespace sign

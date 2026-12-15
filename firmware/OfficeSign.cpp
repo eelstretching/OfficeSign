@@ -166,11 +166,13 @@ int main() {
     sign::SideTetris* tetris = new sign::SideTetris(&canvas);
     sign::DaliClock* dali = new sign::DaliClock(&canvas, fonts.daliHuge);
     sign::SandClock* sand = new sign::SandClock(&canvas, fonts.daliHuge);
+    sign::SandClock* hourglass = new sign::SandClock(&canvas, fonts.daliHuge, true);
     vibeAnimator.addTimed(drips, 30000);
     vibeAnimator.addTimed(snake, 60000);
     vibeAnimator.addTimed(tetris, 60000);
     vibeAnimator.addTimed(dali, 30000);
     vibeAnimator.addTimed(sand, 30000);
+    vibeAnimator.addTimed(hourglass, 60000);
 
     // ModeController boots into SignMode::Dark itself (see ModeController.h)
     // and clears the canvas as part of construction, so the sign starts dark
@@ -181,6 +183,7 @@ int main() {
     controller.addSaver(SignMode::Tetris, tetris);
     controller.addSaver(SignMode::Dali, dali);
     controller.addSaver(SignMode::Sand, sand);
+    controller.addSaver(SignMode::Hourglass, hourglass);
     // After a reboot (watchdog, stuck core 1, `r`), go back to what it was
     // showing; after a power cut, start dark as always.
     controller.restoreState();

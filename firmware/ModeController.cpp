@@ -161,6 +161,8 @@ const char* ModeController::modeName(SignMode m) {
             return "dali";
         case SignMode::Sand:
             return "sand";
+        case SignMode::Hourglass:
+            return "hourglass";
     }
     return "?";
 }
