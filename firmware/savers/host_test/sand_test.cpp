@@ -1,7 +1,7 @@
 // Desktop check for the sand clock: runs a simulated minute at 40 fps and
 // checks every second's digits have fully landed (matching a still Dali
 // frame) before the next second, with nothing drawn off the sign. With an
-// argument "slow", checks the HH:MM hourglass the same way 4.45 s into each
+// argument "slow", checks the HH:MM hourglass the same way 4.9 s into each
 // minute; "frames" or "slowframes" prints frames for a preview instead.
 //   g++ -std=c++17 -O2 -I. -I.. -I../../../PicoLEDs/include sand_test.cpp ../SandClock.cpp ../DaliClock.cpp -o sand_test && ./sand_test
 #include <stdlib.h>
@@ -41,11 +41,11 @@ int main(int argc, char** argv) {
         }
         // 950 ms into each second: all landed, so the frame matches a still
         // drawing of the time.
-        // Slow: 4.45 s into each minute (the pour is done, the colon on).
+        // Slow: checked 4.9 s into each minute (pour and colon settled).
         bool due = !slow && gFakeUs % 1000000 == 950000;
         char buf[16];
         sign::daliTimeString(buf, sizeof buf);
-        if (slow && buf[6] == '0' && buf[7] == '4' && gFakeUs % 1000000 == 450000) {
+        if (slow && buf[6] == '0' && buf[7] == '4' && gFakeUs % 1000000 == 900000) {
             buf[5] = 0;
             due = true;
         }

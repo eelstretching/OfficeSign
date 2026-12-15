@@ -106,7 +106,7 @@ OfficeSign has USB serial (and the UART). Type a command and Enter; `?` lists th
 | `b [n]` | Brightness 1-255; no `n` shows it. Boots at 4 (the sign faces a desk). |
 | `c [0]` | Clock (`c 0`: without the weather). |
 | `v` / `d` | Vibe mode / go dark. |
-| `g <d\|s\|t\|m\|p\|h>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself), melting Dali clock (the time, digits melting into the next, colour drifting slowly), sand clock (HH:MM:SS; old digits drain out the bottom, new ones pour in from the top), hourglass (the same as HH:MM, a slow 4 s pour once a minute, blinking colon). They're in Vibe's mix too. |
+| `g <d\|s\|t\|m\|p\|h>` | Screensaver: drips, snake (plays itself), sideways Tetris (plays itself), melting Dali clock (the time, digits melting into the next, colour drifting slowly), sand clock (HH:MM:SS; old digits drain out the bottom, new ones pour in from the top), hourglass (the same as HH:MM, a slow 4 s pour once a minute; every second the colon's bottom dot drops out and the top one falls into its place). They're in Vibe's mix too. |
 | `m <min> <name>` | Meeting mode, serious; `f <min> <name>` for fun. |
 | `w <s\|c\|p\|r\|n> <now> <high> <low>` | Weather: sunny, cloudy, partly cloudy, rain, snow (degrees F). |
 | `t YYYY-MM-DD HH:MM[:SS]` | Set the clock (local time). Saved in the DS3231 on the processor board, as UTC like every board in the project; the sign converts with US Eastern time and daylight saving (`SIGN_UTC_OFFSET_MINUTES`, `SIGN_US_DST`). |

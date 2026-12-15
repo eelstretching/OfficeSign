@@ -36,10 +36,28 @@ SandClock::SandClock(Canvas* canvas, const DaliFace* face, bool slow)
         c.in = new Grain[maxGrains];
     }
     left = ((int)canvas->getWidth() - face->advance() * numCells) / 2;
+    if (slow) {
+        colon = new Grain[maxGrains];
+        nColon = grainsOf(':', colon);
+        // The two dots: split at the middle of the gap between them.
+        int lo = 127, hi = -128;
+        for (int i = 0; i < nColon; i++) {
+            if (colon[i].y < lo) lo = colon[i].y;
+            if (colon[i].y > hi) hi = colon[i].y;
+        }
+        colonSplit = (lo + hi + 1) / 2;
+        int bottomTop = lo, topBottom = hi;
+        for (int i = 0; i < nColon; i++) {
+            if (colon[i].y < colonSplit && colon[i].y > bottomTop) bottomTop = colon[i].y;
+            if (colon[i].y >= colonSplit && colon[i].y < topBottom) topBottom = colon[i].y;
+        }
+        colonDrop = topBottom - lo;  // Top dot's foot down to the bottom dot's foot.
+    }
     bottom = ((int)canvas->getHeight() - face->height()) / 2;
 }
 
 SandClock::~SandClock() {
+    delete[] colon;
     for (Cell& c : cells) {
         delete[] c.out;
         delete[] c.in;
@@ -111,6 +129,35 @@ void SandClock::drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& col
     }
 }
 
+// Every second: the bottom dot drops out of the sign, then the top dot falls
+// into its place, then a new top dot falls in from above, 0.1 s apart.
+void SandClock::drawColon(int x, uint64_t nowUs, const RGB& color) {
+    const int height = (int)canvas->getHeight();
+    const int width = (int)canvas->getWidth();
+    int64_t t = (int64_t)(nowUs - secondStartUs);
+    int topDot = fallen(t - 100000);
+    if (topDot > colonDrop) topDot = colonDrop;
+    for (int i = 0; i < nColon; i++) {
+        const Grain& g = colon[i];
+        int px = x + g.x;
+        if (px < 0 || px >= width) continue;
+        int ys[2];
+        int n = 0;
+        if (g.y < colonSplit) {
+            ys[n++] = bottom + g.y - fallen(t);  // The bottom dot, dropping out.
+        } else {
+            ys[n++] = bottom + g.y - topDot;  // The top dot, moving down.
+            // Its replacement, falling from above the sign to the top spot.
+            int target = bottom + g.y;
+            int y = height + (g.y - colonSplit) - fallen(t - 200000);
+            ys[n++] = y < target ? target : y;
+        }
+        for (int k = 0; k < n; k++) {
+            if (ys[k] >= 0 && ys[k] < height) canvas->set(px, ys[k], color);
+        }
+    }
+}
+
 void SandClock::init() {
     char buf[16];
     daliTimeString(buf, sizeof(buf));
@@ -136,10 +183,9 @@ bool SandClock::step() {
         Cell& c = cells[i];
         int x = left + i * face->advance();
         if (slow && buf[i] == ':') {
-            // The hourglass's colon blinks: on for the first half of each second.
             c.shown = ':';
             c.moving = false;
-            if (now - secondStartUs < 500000) drawCell(c, x, now, kSand);
+            drawColon(x, now, kSand);
             continue;
         }
         if (c.moving && now - c.changeUs >= (uint64_t)timing.doneMs * 1000) c.moving = false;

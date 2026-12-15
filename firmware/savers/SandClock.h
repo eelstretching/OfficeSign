@@ -5,8 +5,9 @@
 // top, pixel by pixel, each grain falling under gravity and stacking up from
 // the foot of the digit, in the same digits as the Dali clock (DaliFace).
 // Fast: HH:MM:SS across the whole sign, each change over in 0.85 s. Slow (an
-// hourglass): HH:MM, a leisurely 4 s pour once a minute, the colon blinking
-// every second.
+// hourglass): HH:MM, a leisurely 4 s pour once a minute, and every second
+// the colon's bottom dot drops out, the top dot falls into its place and a
+// new top dot falls in from above.
 
 #include <stdint.h>
 
@@ -53,6 +54,10 @@ class SandClock : public Animation {
     Cell cells[kCells];
     char lastTime[16] = {};
     uint64_t secondStartUs = 0;  // When the clock last ticked (for the colon).
+    Grain* colon = nullptr;      // The colon's grains (hourglass only),
+    int nColon = 0;
+    int colonSplit = 0;          // below this row: the bottom dot,
+    int colonDrop = 0;           // and how far the top dot falls to replace it.
     int maxGrains = 0;
     int left = 0, bottom = 0;
 
@@ -60,6 +65,7 @@ class SandClock : public Animation {
     void change(Cell& cell, char c, uint64_t nowUs);
     void drawCell(const Cell& cell, int x, uint64_t nowUs, const RGB& color);
     int fallen(int64_t us) const;
+    void drawColon(int x, uint64_t nowUs, const RGB& color);
 };
 
 }  // namespace sign
