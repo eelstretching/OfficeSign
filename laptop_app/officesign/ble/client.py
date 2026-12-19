@@ -45,6 +45,9 @@ class SignClient:
         self._reply = bytearray()
         self._reply_done: asyncio.Event | None = None
         self.has_commands = False
+        # True while scanning for / connecting to the sign, so the web page
+        # can say "looking for the sign" instead of just "not connected".
+        self.searching = False
 
     @property
     def is_connected(self) -> bool:
@@ -58,7 +61,11 @@ class SignClient:
         async with self._connect_lock:
             if self.is_connected:
                 return
-            await self._connect(timeout)
+            self.searching = True
+            try:
+                await self._connect(timeout)
+            finally:
+                self.searching = False
 
     async def _connect(self, timeout: float) -> None:
         logger.info("Scanning for OfficeSign (service %s)", SERVICE_UUID)

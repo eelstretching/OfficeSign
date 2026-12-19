@@ -9,6 +9,8 @@ marshalling calls across a thread boundary into a separate BLE event loop.
 import asyncio
 import contextlib
 import logging
+import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,12 +18,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import Request
 
 from ..ble.reconnector import keep_connected
 from ..calendar_source.eventkit_source import next_meeting
-from ..orchestrator import AppState, keep_fresh, run_startup_sequence
+from ..orchestrator import AppState, keep_fresh, refresh_weather, run_startup_sequence
 from ..protocol import messages
 from ..protocol.constants import MeetingStyle, WeatherCondition
 
@@ -34,15 +36,21 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 state = AppState()
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def _connect_and_stay_connected() -> None:
+    # Runs in the background so the page is up at once, even while the first
+    # scan for the sign (up to 15 s) is still going.
     await run_startup_sequence(state)
     # Keeps the sign connected for the life of the process -- reconnects
     # automatically after laptop sleep, walking out of BLE range, or the
     # sign power-cycling, without anyone needing to notice and hit
     # /api/connect by hand. No-ops (just waits) if run_startup_sequence
     # already connected successfully.
-    state.reconnect_task = asyncio.create_task(keep_connected(state))
+    await keep_connected(state)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    state.reconnect_task = asyncio.create_task(_connect_and_stay_connected())
     state.refresh_task = asyncio.create_task(keep_fresh(state))
     yield
     for task in (state.reconnect_task, state.refresh_task):
@@ -57,8 +65,8 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 
 class MeetingModeRequest(BaseModel):
-    duration_minutes: int
-    participant_name: str
+    duration_minutes: int = Field(ge=1, le=600)
+    participant_name: str = Field(min_length=1)
     tz_offset_minutes: int = 0
     style: MeetingStyle = MeetingStyle.SERIOUS
 
@@ -91,9 +99,59 @@ async def index(request: Request):
     return templates.TemplateResponse(request, "index.html")
 
 
+# Lines of the sign's S (status) output that the page shows.
+_BUILD_RE = re.compile(r"^OfficeSign build (\S+) \((.*)\)$", re.M)
+_MODE_RE = re.compile(r"^Mode: (\w+), brightness (\d+)$", re.M)
+_TIME_RE = re.compile(r"^Time: (\S+ \S+), (.*)$", re.M)
+_WIFI_RE = re.compile(r"^WiFi: (.*)$", re.M)
+
+
+def parse_sign_status(text: str) -> dict:
+    """Picks the mode, brightness, clock and build out of the sign's S
+    output. Anything missing (older firmware) is just left out."""
+    out: dict = {}
+    if m := _MODE_RE.search(text):
+        out["mode"] = m.group(1)
+        out["brightness"] = int(m.group(2))
+    if m := _TIME_RE.search(text):
+        out["time"] = m.group(1)
+        out["clock"] = m.group(2)
+    if m := _BUILD_RE.search(text):
+        out["build"] = m.group(1)
+        out["build_date"] = m.group(2)
+    if m := _WIFI_RE.search(text):
+        out["wifi"] = m.group(1)
+    return out
+
+
+def _weather_json() -> dict | None:
+    if state.last_weather is None:
+        return None
+    w = dict(state.last_weather)
+    w["condition"] = int(w["condition"])
+    w["fetched_at"] = state.last_weather_at
+    w["source"] = state.last_weather_from
+    return w
+
+
 @app.get("/api/status")
-async def api_status():
-    return {"connected": state.sign.is_connected, "last_weather": state.last_weather}
+async def api_status(sign: bool = False):
+    """The app's view of things. With ?sign=1 it also asks the sign for its
+    status (S over Bluetooth) and includes the mode, brightness and clock."""
+    result: dict = {
+        "connected": state.sign.is_connected,
+        "searching": state.sign.searching,
+        "has_commands": state.sign.is_connected and state.sign.has_commands,
+        "last_weather": _weather_json(),
+        "laptop_time": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "sign": None,
+    }
+    if sign and result["has_commands"]:
+        try:
+            result["sign"] = parse_sign_status(await state.sign.command("S", timeout=5.0))
+        except Exception as exc:
+            logger.warning("Couldn't read the sign's status: %s", exc)
+    return result
 
 
 @app.post("/api/connect")
@@ -123,8 +181,19 @@ async def api_meeting_mode(body: MeetingModeRequest):
 async def api_weather(body: WeatherRequest):
     payload = messages.encode_weather(body.condition, body.current_f, body.high_f, body.low_f)
     result = await _send_or_502(payload)
-    state.last_weather = body.model_dump()
+    state.set_weather(body.model_dump(), "typed in")
     return result
+
+
+@app.post("/api/weather/refresh")
+async def api_weather_refresh():
+    """Fetches the weather from weather.gov now and sends it to the sign
+    (if it's connected)."""
+    try:
+        await refresh_weather(state)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc) or type(exc).__name__) from exc
+    return {"ok": True, "weather": _weather_json(), "sent": state.sign.is_connected}
 
 
 @app.post("/api/messages/clock-mode")
@@ -158,4 +227,6 @@ async def api_command(body: CommandRequest):
 
 @app.get("/api/calendar/next-meeting")
 async def api_next_meeting():
-    return next_meeting()
+    # EventKit blocks (up to 30 s the first time, waiting on the Calendar
+    # permission prompt); off the event loop so Bluetooth keeps going.
+    return await asyncio.to_thread(next_meeting)

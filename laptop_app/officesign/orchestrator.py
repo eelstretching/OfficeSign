@@ -7,7 +7,9 @@ app started).
 """
 
 import asyncio
+import contextlib
 import logging
+import time
 
 from .ble.client import SignClient
 from .protocol import messages
@@ -22,11 +24,20 @@ class AppState:
     def __init__(self) -> None:
         self.sign = SignClient()
         self.last_weather: dict | None = None
+        # When last_weather was fetched or typed in (time.time()), and where
+        # it came from ("weather.gov" or "typed in"), for the web page.
+        self.last_weather_at: float | None = None
+        self.last_weather_from: str | None = None
         # Set once web/app.py's lifespan starts the background reconnect
         # loop (ble/reconnector.py), so it can be cancelled cleanly on
         # shutdown.
         self.reconnect_task: asyncio.Task | None = None
         self.refresh_task: asyncio.Task | None = None
+
+    def set_weather(self, weather: dict, source: str) -> None:
+        self.last_weather = weather
+        self.last_weather_at = time.time()
+        self.last_weather_from = source
 
 
 # How often to resend the time (also picks up daylight saving changes, since
@@ -39,11 +50,11 @@ async def refresh_weather(state: AppState) -> None:
     """Fetches the weather (in a thread: requests blocks) and sends it to the
     sign if it's connected."""
     try:
-        state.last_weather = await asyncio.to_thread(fetch_burlington_weather)
+        state.set_weather(await asyncio.to_thread(fetch_burlington_weather), "weather.gov")
         logger.info("Fetched weather: %s", state.last_weather)
     except Exception:
         logger.exception("Failed to fetch the weather")
-        return
+        raise
     if state.sign.is_connected:
         w = state.last_weather
         await state.sign.send(
@@ -63,7 +74,8 @@ async def keep_fresh(state: AppState) -> None:
         try:
             if now - last_weather >= WEATHER_EVERY_S:
                 last_weather = now
-                await refresh_weather(state)
+                with contextlib.suppress(Exception):
+                    await refresh_weather(state)  # Already logged.
             if now - last_time >= TIME_EVERY_S and state.sign.is_connected:
                 last_time = now
                 await state.sign.send(messages.encode_set_time())
@@ -73,7 +85,7 @@ async def keep_fresh(state: AppState) -> None:
 
 async def run_startup_sequence(state: AppState) -> None:
     try:
-        state.last_weather = await asyncio.to_thread(fetch_burlington_weather)
+        state.set_weather(await asyncio.to_thread(fetch_burlington_weather), "weather.gov")
         logger.info("Fetched weather: %s", state.last_weather)
     except Exception:
         logger.exception("Failed to fetch weather at startup")
