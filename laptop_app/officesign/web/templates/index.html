@@ -2,79 +2,161 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>OfficeSign</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <h1>OfficeSign</h1>
+  <header>
+    <h1>OfficeSign</h1>
+    <span id="link" class="pill" data-state="checking">Checking…</span>
+    <button type="button" id="reconnect" class="small" hidden>Reconnect</button>
+  </header>
+  <p id="sign-facts" class="facts"></p>
 
-  <section id="status">
-    <span id="connection-indicator">checking...</span>
-    <span id="weather-indicator"></span>
-  </section>
+  <main>
+    <section class="card wide" id="show-card">
+      <h2>Show</h2>
+      <div class="tiles" id="modes">
+        <button type="button" class="tile" data-mode="clock" data-line="c">
+          <span class="glyph">🕒</span>Clock
+        </button>
+        <button type="button" class="tile" data-mode="vibe" data-line="v">
+          <span class="glyph">🌈</span>Vibe
+        </button>
+        <button type="button" class="tile" data-mode="dark" data-line="d">
+          <span class="glyph">🌙</span>Dark
+        </button>
+      </div>
+      <label class="check"><input type="checkbox" id="clock-weather" checked /> Weather beside the clock</label>
+      <h3>Screensavers</h3>
+      <div class="tiles" id="savers">
+        <button type="button" class="tile" data-mode="drips" data-line="g d">
+          <span class="glyph">💧</span>Drips
+        </button>
+        <button type="button" class="tile" data-mode="snake" data-line="g s">
+          <span class="glyph">🐍</span>Snake
+        </button>
+        <button type="button" class="tile" data-mode="tetris" data-line="g t">
+          <span class="glyph">🧱</span>Tetris
+        </button>
+        <button type="button" class="tile" data-mode="dali" data-line="g m">
+          <span class="glyph">🫠</span>Melting clock
+        </button>
+        <button type="button" class="tile" data-mode="sand" data-line="g p">
+          <span class="glyph">⏳</span>Sand clock
+        </button>
+        <button type="button" class="tile" data-mode="hourglass" data-line="g h">
+          <span class="glyph">⌛</span>Hourglass
+        </button>
+      </div>
+      <h3>Brightness <output id="brightness-value">–</output></h3>
+      <div class="brightness">
+        <input type="range" id="brightness" min="0" max="100" step="1" value="25" aria-label="Brightness" />
+        <div class="chips" id="brightness-presets">
+          <button type="button" class="chip" data-b="1">1</button>
+          <button type="button" class="chip" data-b="2">2</button>
+          <button type="button" class="chip" data-b="4">4</button>
+          <button type="button" class="chip" data-b="8">8</button>
+          <button type="button" class="chip" data-b="16">16</button>
+          <button type="button" class="chip" data-b="32">32</button>
+          <button type="button" class="chip" data-b="64">64</button>
+        </div>
+      </div>
+    </section>
 
-  <section>
-    <label for="message-type">Message</label>
-    <select id="message-type">
-      <option value="clock-mode">Clock Mode</option>
-      <option value="meeting-mode">Meeting Mode</option>
-      <option value="weather">Weather</option>
-      <option value="vibe-mode">Vibe Mode</option>
-      <option value="go-dark">Go Dark</option>
-      <option value="set-time">Set Time</option>
-    </select>
+    <section class="card" id="meeting-card">
+      <h2>Meeting</h2>
+      <form id="meeting-form">
+        <button type="button" id="use-next-meeting" class="link-button">Fill in from my calendar</button>
+        <p id="calendar-note" class="hint" hidden></p>
+        <label>With
+          <input type="text" name="participant_name" maxlength="14" placeholder="Who (14 letters)" required />
+        </label>
+        <label>Minutes
+          <span class="row nowrap">
+            <span class="chips" id="duration-chips">
+              <button type="button" class="chip" data-min="15">15</button>
+              <button type="button" class="chip" data-min="30">30</button>
+              <button type="button" class="chip" data-min="45">45</button>
+              <button type="button" class="chip" data-min="60">60</button>
+            </span>
+            <input type="number" name="duration_minutes" value="30" min="1" max="600" required aria-label="Minutes" />
+          </span>
+        </label>
+        <label>Their time
+          <select name="their_zone" id="their-zone"></select>
+        </label>
+        <div class="segmented" role="radiogroup" aria-label="Style">
+          <label><input type="radio" name="style" value="0" checked /><span>Serious</span></label>
+          <label><input type="radio" name="style" value="1" /><span>Fun</span></label>
+        </div>
+        <button type="submit" class="primary">Start meeting</button>
+      </form>
+    </section>
 
-    <form id="clock-mode-form" class="message-form">
-      <label><input type="checkbox" name="show_weather" checked /> Show weather</label>
-      <button type="submit">Send Clock Mode</button>
-    </form>
+    <section class="card" id="weather-card">
+      <h2>Weather</h2>
+      <div class="weather-now">
+        <span id="weather-glyph" class="big-glyph">·</span>
+        <div>
+          <div id="weather-temp" class="big">–</div>
+          <div id="weather-detail"></div>
+        </div>
+      </div>
+      <p id="weather-age" class="hint"></p>
+      <button type="button" id="weather-refresh">Refresh from weather.gov</button>
+      <details>
+        <summary>Type it in instead</summary>
+        <form id="weather-form">
+          <label>Sky
+            <select name="condition">
+              <option value="0">Sunny</option>
+              <option value="2">Partly cloudy</option>
+              <option value="1">Cloudy</option>
+              <option value="3">Rain</option>
+              <option value="4">Snow</option>
+            </select>
+          </label>
+          <label>Now °F <input type="number" name="current_f" required /></label>
+          <label>High °F <input type="number" name="high_f" required /></label>
+          <label>Low °F <input type="number" name="low_f" required /></label>
+          <button type="submit">Send weather</button>
+          <p class="hint">weather.gov replaces it at the next half-hourly refresh.</p>
+        </form>
+      </details>
+    </section>
 
-    <form id="meeting-mode-form" class="message-form" hidden>
-      <button type="button" id="use-next-meeting">Use next calendar meeting</button>
-      <label>Duration (minutes) <input type="number" name="duration_minutes" value="30" min="1" /></label>
-      <label>Participant <input type="text" name="participant_name" maxlength="14" /></label>
-      <label>Their timezone offset from yours (minutes) <input type="number" name="tz_offset_minutes" value="0" /></label>
-      <label>
-        Style
-        <select name="style">
-          <option value="0">Serious</option>
-          <option value="1">Fun</option>
-        </select>
-      </label>
-      <button type="submit">Send Meeting Mode</button>
-    </form>
+    <section class="card" id="sign-card">
+      <h2>Sign</h2>
+      <dl id="sign-details">
+        <dt>Sign clock</dt><dd id="d-time">–</dd>
+        <dt>Laptop clock</dt><dd id="d-laptop-time">–</dd>
+        <dt>WiFi</dt><dd id="d-wifi">–</dd>
+        <dt>Build</dt><dd id="d-build">–</dd>
+      </dl>
+      <div class="row">
+        <button type="button" id="set-time">Set the sign's clock</button>
+        <button type="button" id="refresh-status">Refresh</button>
+      </div>
+    </section>
 
-    <form id="weather-form" class="message-form" hidden>
-      <label>
-        Condition
-        <select name="condition">
-          <option value="0">Sunny</option>
-          <option value="1">Cloudy</option>
-          <option value="2">Partly Cloudy</option>
-          <option value="3">Rain</option>
-          <option value="4">Snow</option>
-        </select>
-      </label>
-      <label>Current (F) <input type="number" name="current_f" value="70" /></label>
-      <label>High (F) <input type="number" name="high_f" value="75" /></label>
-      <label>Low (F) <input type="number" name="low_f" value="60" /></label>
-      <button type="submit">Send Weather</button>
-    </form>
+    <section class="card wide" id="console-card">
+      <h2>Console</h2>
+      <form id="console-form" class="row">
+        <input type="text" id="console-line" placeholder="A console command, e.g. S or b 8 (? for the list)" autocomplete="off" spellcheck="false" />
+        <button type="submit">Send</button>
+      </form>
+      <div class="chips">
+        <button type="button" class="chip" data-line="?">? help</button>
+        <button type="button" class="chip" data-line="S">S status</button>
+        <button type="button" class="chip" data-line="L">L log</button>
+      </div>
+      <pre id="console-output" hidden></pre>
+    </section>
+  </main>
 
-    <form id="vibe-mode-form" class="message-form" hidden>
-      <button type="submit">Send Vibe Mode</button>
-    </form>
-
-    <form id="go-dark-form" class="message-form" hidden>
-      <button type="submit">Send Go Dark</button>
-    </form>
-
-    <form id="set-time-form" class="message-form" hidden>
-      <button type="submit">Send Set Time</button>
-    </form>
-  </section>
-
-  <p id="result"></p>
+  <div id="toasts" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>
 </body>
